@@ -100,7 +100,7 @@ jobs:
             --name "wl-$ENVIRONMENT_NAME-pg" \
             --rule-name "GitHubActionsRunner" --yes || true
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: frontend/.node-version
           cache: npm
