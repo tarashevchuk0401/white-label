@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Host/">
+    <Project Path="src/Host/WhiteLabel.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Identity/">
+    <Project Path="src/Modules/Identity/WhiteLabel.Modules.Identity.csproj" />
+  </Folder>
+  <Folder Name="/src/SharedKernel/">
+    <Project Path="src/SharedKernel/WhiteLabel.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WhiteLabel.Host.IntegrationTests/WhiteLabel.Host.IntegrationTests.csproj" />
+    <Project Path="tests/WhiteLabel.Modules.Identity.Tests/WhiteLabel.Modules.Identity.Tests.csproj" />
+    <Project Path="tests/WhiteLabel.SharedKernel.Tests/WhiteLabel.SharedKernel.Tests.csproj" />
+  </Folder>
+</Solution>

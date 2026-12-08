@@ -1,0 +1,29 @@
+<form (submit)="onSubmit(); $event.preventDefault()">
+  <h1>Create an account</h1>
+
+  <mat-form-field>
+    <mat-label>Email</mat-label>
+    <input matInput type="email" [formField]="registerForm.email" />
+    @if (registerForm.email().touched() && registerForm.email().errors().length) {
+      <mat-error>{{ registerForm.email().errors()[0].message }}</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field>
+    <mat-label>Password</mat-label>
+    <input matInput type="password" [formField]="registerForm.password" />
+    @if (registerForm.password().touched() && registerForm.password().errors().length) {
+      <mat-error>{{ registerForm.password().errors()[0].message }}</mat-error>
+    }
+  </mat-form-field>
+
+  @if (serverError()) {
+    <p class="form-error">{{ serverError() }}</p>
+  }
+
+  <button mat-flat-button type="submit" [disabled]="registerForm().invalid() || submitting()">
+    {{ submitting() ? 'Creating account…' : 'Create account' }}
+  </button>
+
+  <p><a routerLink="/login">Already have an account? Sign in</a></p>
+</form>

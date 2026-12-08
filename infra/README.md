@@ -1,0 +1,73 @@
+# Infrastructure
+
+Bicep templates for the Azure resources this app needs: an App Service (Linux, container-based)
+for the API, Azure Static Web Apps for the Angular build, Azure Database for PostgreSQL Flexible
+Server, an Azure Container Registry, Key Vault, and Log Analytics + Application Insights.
+
+## One-time setup (per environment: dev, staging, prod)
+
+These steps are not automated by this repo — run them once per environment before the first
+deploy.
+
+1. **Create the resource group** (kept outside Bicep to avoid subscription-scope deployments):
+
+   ```bash
+   az group create --name rg-whitelabel-dev --location eastus
+   ```
+
+2. **Create an Azure AD App Registration with a federated credential**, so GitHub Actions can
+   authenticate via OIDC — no client secret is ever stored:
+
+   ```bash
+   az ad app create --display-name "white-label-github-actions"
+   # note the appId (client ID) from the output, then:
+   az ad sp create --id <appId>
+   az role assignment create --assignee <appId> --role Contributor \
+     --scope /subscriptions/<subscriptionId>/resourceGroups/rg-whitelabel-dev
+
+   az ad app federated-credential create --id <appId> --parameters '{
+     "name": "github-main-branch",
+     "issuer": "https://token.actions.githubusercontent.com",
+     "subject": "repo:<org>/white-label:ref:refs/heads/main",
+     "audiences": ["api://AzureADTokenExchange"]
+   }'
+   ```
+
+   Repeat the federated-credential step with `subject: "repo:<org>/white-label:environment:staging"`
+   (and `:prod`) if you gate promotion via GitHub Environments.
+
+3. **Add repo variables** (Settings → Secrets and variables → Actions → Variables) — these are not
+   secret once OIDC is set up: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
+
+4. **Add repo secrets**: `POSTGRES_ADMIN_PASSWORD`, `JWT_SECRET` (32+ random characters) — per
+   environment if they differ.
+
+## Deploying
+
+`deploy.yml` runs `az deployment group create` against `main.bicep` with the matching
+`main.parameters.<env>.json` file. To do the same manually:
+
+```bash
+az deployment group what-if \
+  --resource-group rg-whitelabel-dev \
+  --template-file main.bicep \
+  --parameters main.parameters.dev.json \
+  --parameters postgresAdminPassword=<...> jwtSecret=<...>
+```
+
+Drop `what-if` for a real deployment.
+
+## Known production hardening gaps (deliberately out of scope for this starter)
+
+- **Postgres firewall**: defaults to allowing all Azure service IPs (`0.0.0.0`–`0.0.0.0`, Azure's
+  shorthand for "any Azure-hosted IP"), since App Service's outbound IPs aren't static on the
+  Basic/Standard tiers used here. Move to VNet integration + a private endpoint before handling
+  real tenant data.
+- **Refresh-token cookie `SameSite=Strict`**: this only survives being sent between the API and
+  the Static Web App if both end up under the **same parent domain** via custom domains (e.g.
+  `api.yourapp.com` and `app.yourapp.com` — cookie "site" scoping is based on the registrable
+  domain, not the full origin, so subdomains of one domain count as the same site). Without custom
+  domains, the API's `*.azurewebsites.net` and the SWA's `*.azurestaticapps.net` are different
+  sites, and the cookie will not be sent between them — refresh will silently fail. Either
+  configure custom domains sharing a parent domain, or relax the cookie to `SameSite=None` (still
+  `Secure`) and rely on other CSRF defenses if that's not possible for your deployment.

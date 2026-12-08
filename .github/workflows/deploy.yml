@@ -1,0 +1,117 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        required: true
+        default: staging
+        type: choice
+        options: [staging, prod]
+
+permissions:
+  id-token: write # required for OIDC azure/login
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    # Push to main always targets dev; workflow_dispatch targets whatever the user picked.
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'dev' }}
+    env:
+      ENVIRONMENT_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'dev' }}
+      RESOURCE_GROUP: rg-whitelabel-${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'dev' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy infrastructure
+        id: infra
+        run: |
+          az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/main.bicep \
+            --parameters infra/main.parameters.$ENVIRONMENT_NAME.json \
+            --parameters postgresAdminPassword='${{ secrets.POSTGRES_ADMIN_PASSWORD }}' jwtSecret='${{ secrets.JWT_SECRET }}' \
+            --query properties.outputs -o json > infra-outputs.json
+          echo "acr_login_server=$(jq -r .containerRegistryLoginServer.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
+          echo "api_app_name=$(jq -r .apiAppName.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
+          echo "static_web_app_name=$(jq -r .staticWebAppName.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
+          echo "key_vault_name=$(jq -r .keyVaultName.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push API image
+        run: |
+          az acr login --name "${{ steps.infra.outputs.acr_login_server }}"
+          docker build -t "${{ steps.infra.outputs.acr_login_server }}/whitelabel-api:${{ github.sha }}" \
+            -f backend/src/Host/Dockerfile backend
+          docker push "${{ steps.infra.outputs.acr_login_server }}/whitelabel-api:${{ github.sha }}"
+
+      - name: Update App Service container tag
+        run: |
+          az webapp config container set \
+            --name "${{ steps.infra.outputs.api_app_name }}" \
+            --resource-group "$RESOURCE_GROUP" \
+            --container-image-name "${{ steps.infra.outputs.acr_login_server }}/whitelabel-api:${{ github.sha }}"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+
+      - name: Allow this runner through the Postgres firewall
+        id: runner-ip
+        run: |
+          IP=$(curl -s https://api.ipify.org)
+          echo "ip=$IP" >> "$GITHUB_OUTPUT"
+          az postgres flexible-server firewall-rule create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "wl-$ENVIRONMENT_NAME-pg" \
+            --rule-name "GitHubActionsRunner" \
+            --start-ip-address "$IP" --end-ip-address "$IP"
+
+      - name: Apply database migrations
+        run: |
+          CONNECTION_STRING=$(az keyvault secret show \
+            --vault-name "${{ steps.infra.outputs.key_vault_name }}" \
+            --name "ConnectionStrings--Default" \
+            --query value -o tsv)
+          dotnet tool install --global dotnet-ef
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          ConnectionStrings__Default="$CONNECTION_STRING" dotnet ef database update \
+            --project backend/src/Host/WhiteLabel.Host.csproj \
+            --startup-project backend/src/Host/WhiteLabel.Host.csproj
+
+      - name: Revoke this runner's Postgres firewall access
+        if: always()
+        run: |
+          az postgres flexible-server firewall-rule delete \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "wl-$ENVIRONMENT_NAME-pg" \
+            --rule-name "GitHubActionsRunner" --yes || true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.node-version
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        run: npm ci && npm run build -- --configuration production
+        working-directory: frontend
+
+      - name: Deploy frontend to Static Web Apps
+        run: |
+          npx --yes @azure/static-web-apps-cli deploy frontend/dist/frontend/browser \
+            --deployment-token "$(az staticwebapp secrets list --name '${{ steps.infra.outputs.static_web_app_name }}' --resource-group "$RESOURCE_GROUP" --query properties.apiKey -o tsv)" \
+            --env production

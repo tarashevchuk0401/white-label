@@ -1,0 +1,128 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A white-label application starter: Angular 22 frontend + .NET 10 backend, structured so the same
+codebase can be re-themed and re-extended per client from one multi-tenant deployment. See
+`README.md` for the stack table and local dev quickstart. Full design rationale (why the modular
+monolith looks the way it does, the tenant-isolation mechanism, the theming approach) lives in
+`/Users/taras/.claude/plans/wondrous-singing-seahorse.md` if it's still present — this file is the
+condensed, durable version of those decisions.
+
+## Commands
+
+**Backend** (`backend/`):
+```bash
+dotnet build                                          # whole solution
+dotnet test                                           # all unit tests (fast, no Docker)
+dotnet test tests/WhiteLabel.Host.IntegrationTests     # needs Docker (Testcontainers spins up real Postgres)
+dotnet format --verify-no-changes                      # what CI runs; drop the flag to auto-fix
+dotnet ef migrations add <Name> --project src/Host/WhiteLabel.Host.csproj --startup-project src/Host/WhiteLabel.Host.csproj
+dotnet ef database update --project src/Host/WhiteLabel.Host.csproj --startup-project src/Host/WhiteLabel.Host.csproj
+```
+Run a single test: `dotnet test --filter "FullyQualifiedName~ClassName.MethodName"`.
+
+**Frontend** (`frontend/`): `npm start` (dev server, proxies `/api` to `:5080`), `npm run build`,
+`npm test` (Vitest — the CLI's default unit-test builder, nothing extra configured), `npm run lint`.
+
+**E2E** (`e2e/`): `npm test` (Playwright; boots the Angular dev server itself — API + Postgres
+must already be running via `docker compose up -d`). `npm run test:ui` for the interactive runner.
+
+**Whole stack locally**: `docker compose up -d` (API + Postgres), then `cd frontend && npm start`.
+
+## Architecture
+
+### Backend: modular monolith, one shared DbContext
+
+`backend/src/Host` is the composition root — the **only** place that enumerates modules, as one
+explicit array in `Program.cs` (`IWhiteLabelModule[] modules = [new IdentityModule()]`). Every
+module's DI registrations and routes are wired unconditionally at startup (one process serves every
+tenant simultaneously, so there's no per-tenant decision to make at that point); per-tenant
+enablement is enforced **per request** instead, via `.RequireModule("Name")` on a module's route
+group (`WhiteLabel.SharedKernel.Modules.ModuleEndpointExtensions`), checked against the tenant's
+`EnabledModules` list.
+
+`AppDbContext` (`backend/src/Host/Persistence/AppDbContext.cs`) is the one shared DbContext for the
+whole app, deliberately living in **Host**, not SharedKernel — it needs to see every module's entity
+types (`ApplicationUser`/`ApplicationRole` today), and only the composition root is allowed to know
+about every module. Modules that need to query it do so via `ITenantRepository`/`IRefreshTokenStore`
+-style interfaces they define themselves, implemented in Host (`EfTenantRepository`,
+`EfRefreshTokenStore`) — this is what keeps a module from needing a direct reference to Host (which
+would be circular, since Host already references every module).
+
+A future feature module: new class library under `src/Modules/<Name>`, implementing
+`IWhiteLabelModule`; entities inherit `TenantEntity` (gets a `TenantId` column + automatic global
+query filter for free — see below); add one line to Host's module array + one `ProjectReference`.
+
+### Multi-tenancy
+
+Shared database, shared schema. Every tenant-scoped entity implements `ITenantScoped`
+(`Guid TenantId`) or inherits `TenantEntity`. `TenantModelBuilderExtensions.ApplyTenantQueryFilters`
+reflects over the model and applies a global query filter to every such entity automatically —
+`AppDbContext.OnModelCreating` just calls `modelBuilder.ApplyTenantQueryFilters(this)`, passing
+`this` (not an injected service) so the filter binds to the live DbContext instance per EF Core's
+documented pattern for context-instance-member query filters, not a value frozen from whichever
+request happened to trigger model building first.
+
+`TenantSaveChangesInterceptor` stamps `TenantId` onto newly-created entities and rejects changing it
+on existing ones. It depends on `ITenantIdAccessor` (not the richer `ITenantContext`) specifically
+because it's resolved from inside `AppDbContext`'s own `AddDbContext` factory callback — depending
+on `ITenantContext` there (whose implementation resolves `ITenantRepository`, which resolves
+`AppDbContext`) would mean constructing `AppDbContext` from inside its own construction. If you add
+something to `ITenantContext` that needs a DB lookup, don't let the interceptor depend on it.
+
+Tenant resolution (`TenantResolutionMiddleware` + `CurrentTenantService`): once authenticated, the
+JWT's `tenant_id` claim always wins. Pre-auth (tenant-config, register, login, refresh), it's
+subdomain in production, or the `X-Tenant-Id` header / `?tenant=` query param in `IsDevelopment()`
+(real subdomains don't exist against `localhost`).
+
+### Auth
+
+Custom JWT on ASP.NET Core Identity. Access token (15 min) returned in the response body, held
+**in memory only** on the frontend. Refresh token (14 days) is opaque, stored **hashed**, set as an
+`httpOnly, Secure, SameSite=Strict` cookie — rotated on every use with reuse-detection (presenting
+an already-rotated token revokes the rest of that chain). See `infra/README.md` for why
+`SameSite=Strict` requires the API and frontend to share a parent domain in production.
+
+`IdentityModule.RegisterServices` does **not** read `IConfiguration` eagerly to build the JWT
+signing key — it binds `JwtBearerOptions` lazily via `IOptions<JwtOptions>` instead. Reading it
+eagerly broke `WebApplicationFactory`-based integration tests, because its config overrides aren't
+merged into `IConfiguration` until `builder.Build()` runs, which is after any eager read in
+`Program.cs`'s top-level statements.
+
+### Frontend
+
+Standalone components throughout; no NgModules. **Signal Forms** for all forms (`login-page`,
+`register-page` under `core/auth/`) — the model is a signal, bound via `[formField]`.
+**`resource`/`httpResource`/`rxResource`** is the default for reactive server data in components;
+the one exception is `core/tenant/tenant-init.ts`'s one-shot tenant-config fetch, which blocks
+`provideAppInitializer` on a Promise — a bootstrap concern that resource/httpResource aren't built
+for.
+
+Theming (`core/tenant/tenant-theme.service.ts`): applies branding via CSS custom properties set on
+`document.documentElement` at runtime, not a build-time Sass recompile. Angular Material 3's system
+tokens (`--mat-sys-primary` etc., see `styles.scss`) are themselves CSS custom properties, so the
+same runtime override reaches Material components too — not a pixel-accurate tonal palette the way
+`mat.theme()`'s Sass would produce, but no per-tenant rebuild required.
+
+Pluggable modules on the frontend: lazy routes declared up front in `app.routes.ts` with
+`canMatch: [featureEnabledGuard('ModuleName')]` (`core/routing/feature-enabled.guard.ts`) — a
+disabled feature's JS chunk is never downloaded.
+
+Session persistence: `core/auth/auth-session-init.ts` attempts a silent refresh on bootstrap using
+whatever refresh-token cookie the browser already holds, so a page reload doesn't drop a valid
+session (the access token itself only ever lives in memory).
+
+### Local dev vs. production parity
+
+`Program.cs` always reads `GetConnectionString("Default")` — same code path in dev and prod; only
+the config *source* differs (Compose env vars locally, Key Vault references via App Service
+settings in Azure). Migrations auto-apply in `IsDevelopment()` for convenience; production applies
+them as an explicit `deploy.yml` step instead, specifically to avoid multiple scaled-out instances
+racing to migrate.
+
+`backend/src/Host/DevEndpoints.cs` (`POST /api/dev/tenants`) only ever maps when
+`IsDevelopment()` — it's how local manual testing and the e2e suite both seed a tenant through the
+API rather than touching the database directly.
