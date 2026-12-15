@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,11 +60,23 @@ public sealed class IdentityModule : IWhiteLabelModule
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         var auth = endpoints.MapGroup("/api/auth");
-        auth.MapPost("/register", AuthEndpoints.RegisterAsync);
-        auth.MapPost("/login", AuthEndpoints.LoginAsync);
-        auth.MapPost("/refresh", AuthEndpoints.RefreshAsync);
-        auth.MapPost("/logout", AuthEndpoints.LogoutAsync).RequireAuthorization();
+        auth.MapPost("/register", AuthEndpoints.RegisterAsync)
+            .WithSummary("Register a new user for the current tenant")
+            .WithDescription("Creates a user scoped to the tenant resolved for this request (subdomain/X-Tenant-Id in development).");
+        auth.MapPost("/login", AuthEndpoints.LoginAsync)
+            .WithSummary("Authenticate and receive an access token")
+            .WithDescription("Returns a short-lived access token in the response body and sets the rotating refresh-token cookie.");
+        auth.MapPost("/refresh", AuthEndpoints.RefreshAsync)
+            .WithSummary("Exchange the refresh-token cookie for a new access token")
+            .WithDescription("Reads the httpOnly refresh_token cookie, rotates it, and returns a new access token.");
+        auth.MapPost("/logout", AuthEndpoints.LogoutAsync)
+            .RequireAuthorization()
+            .WithSummary("Revoke the current refresh-token chain")
+            .WithDescription("Requires a bearer access token. Revokes the refresh-token chain tied to the current session.");
 
-        endpoints.MapGet("/api/tenant-config", AuthEndpoints.GetTenantConfigAsync).AllowAnonymous();
+        endpoints.MapGet("/api/tenant-config", AuthEndpoints.GetTenantConfigAsync)
+            .AllowAnonymous()
+            .WithSummary("Fetch the current tenant's public branding/config")
+            .WithDescription("Anonymous endpoint used to theme the frontend before a user signs in.");
     }
 }

@@ -49,6 +49,10 @@ curl -X POST http://localhost:5080/api/dev/tenants \
 
 This matches the default `devTenantHeader: 'demo'` in `environment.development.ts`.
 
+Browse and try out the API from `http://localhost:5080/swagger` (dev-only, same gate as the
+endpoint above) — lists every endpoint with its schema and lets you execute real requests,
+including authenticated ones via its "Authorize" field.
+
 ### Backend only
 
 ```bash

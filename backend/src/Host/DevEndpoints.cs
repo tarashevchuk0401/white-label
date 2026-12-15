@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using WhiteLabel.Host.Persistence;
 using WhiteLabel.SharedKernel.Entities;
@@ -34,7 +35,10 @@ internal static class DevEndpoints
             await db.SaveChangesAsync(cancellationToken);
 
             return Results.Created($"/api/dev/tenants/{tenant.Id}", new { tenant.Id, tenant.Slug });
-        }).AllowAnonymous();
+        })
+        .AllowAnonymous()
+        .WithSummary("Dev-only: seed a tenant")
+        .WithDescription("Only mapped when IsDevelopment(); used by local manual testing and the e2e suite.");
     }
 }
 

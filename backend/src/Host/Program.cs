@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using WhiteLabel.Host;
+using WhiteLabel.Host.OpenApi;
 using WhiteLabel.Host.Persistence;
 using WhiteLabel.Modules.Identity;
 using WhiteLabel.SharedKernel.Modules;
@@ -56,7 +57,11 @@ foreach (var module in modules)
     module.RegisterServices(builder.Services, builder.Configuration);
 }
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<TenantHeaderParameterTransformer>();
+});
 
 var app = builder.Build();
 
@@ -64,6 +69,7 @@ if (app.Environment.IsDevelopment())
 {
     app.UseDeveloperExceptionPage();
     app.MapOpenApi();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "WhiteLabel.Host v1"));
 
     // Dev convenience only: production applies migrations as an explicit deploy-pipeline step
     // (see deploy.yml) specifically to avoid multiple scaled-out instances racing to migrate.
