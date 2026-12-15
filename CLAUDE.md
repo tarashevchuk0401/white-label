@@ -34,15 +34,27 @@ must already be running via `docker compose up -d`). `npm run test:ui` for the i
 
 ## Architecture
 
-### Backend: modular monolith, one shared DbContext
+### Backend: modular monolith, layered per module, one shared DbContext
 
 `backend/src/Host` is the composition root — the **only** place that enumerates modules, as one
-explicit array in `Program.cs` (`IWhiteLabelModule[] modules = [new IdentityModule()]`). Every
-module's DI registrations and routes are wired unconditionally at startup (one process serves every
-tenant simultaneously, so there's no per-tenant decision to make at that point); per-tenant
-enablement is enforced **per request** instead, via `.RequireModule("Name")` on a module's route
-group (`WhiteLabel.SharedKernel.Modules.ModuleEndpointExtensions`), checked against the tenant's
-`EnabledModules` list.
+explicit array in `Program.cs` (`IWhiteLabelModule[] modules = [new IdentityModule()]`). Host also
+registers MVC once (`AddControllers()`) and, in that same loop, adds each module's assembly as an
+application part (`.AddApplicationPart(module.GetType().Assembly)`) so Host discovers that
+module's controllers — `IWhiteLabelModule` itself only has `Name` and `RegisterServices`; there's
+no per-module endpoint-mapping method, because controllers are discovered via attribute routing,
+not manually mapped.
+
+Each module is organized in four layers, each depending only inward: **Controllers**
+(`[ApiController]` classes — ASP.NET Core minimal-API `Map*` registration is not used anywhere in
+this backend, including dev-only tooling) → **Services** (a module's business logic lives behind
+an interface, e.g. `IAuthService`/`AuthService` — a controller action does nothing but translate
+the HTTP request into a service call and the result back into a response) → **Repositories**
+(data access stays behind an interface the module defines) → **Entities** (the domain model,
+framework-free). Every module's DI registrations and controllers are wired unconditionally at
+startup (one process serves every tenant simultaneously, so there's no per-tenant decision to make
+at that point); per-tenant enablement is enforced **per request** instead, via the
+`[RequireModule("Name")]` action filter attribute (`WhiteLabel.SharedKernel.Modules.RequireModuleAttribute`)
+applied to a module's controller, checked against the tenant's `EnabledModules` list.
 
 `AppDbContext` (`backend/src/Host/Persistence/AppDbContext.cs`) is the one shared DbContext for the
 whole app, deliberately living in **Host**, not SharedKernel — it needs to see every module's entity
@@ -53,8 +65,9 @@ about every module. Modules that need to query it do so via `ITenantRepository`/
 would be circular, since Host already references every module).
 
 A future feature module: new class library under `src/Modules/<Name>`, implementing
-`IWhiteLabelModule`; entities inherit `TenantEntity` (gets a `TenantId` column + automatic global
-query filter for free — see below); add one line to Host's module array + one `ProjectReference`.
+`IWhiteLabelModule`, with its own `Controllers/`/`Services/` following the layering above; entities
+inherit `TenantEntity` (gets a `TenantId` column + automatic global query filter for free — see
+below); add one line to Host's module array + one `ProjectReference`.
 
 ### Multi-tenancy
 
@@ -123,6 +136,9 @@ settings in Azure). Migrations auto-apply in `IsDevelopment()` for convenience; 
 them as an explicit `deploy.yml` step instead, specifically to avoid multiple scaled-out instances
 racing to migrate.
 
-`backend/src/Host/DevEndpoints.cs` (`POST /api/dev/tenants`) only ever maps when
-`IsDevelopment()` — it's how local manual testing and the e2e suite both seed a tenant through the
-API rather than touching the database directly.
+`backend/src/Host/Controllers/DevTenantsController.cs` (`POST /api/dev/tenants`) is only ever
+reachable when `IsDevelopment()` — a conditional `IApplicationModelConvention`
+(`ExcludeOutsideDevelopmentConvention`) removes it from the route table entirely outside that, the
+same class of mechanism as the dev-gated OpenAPI endpoints above, not a per-request runtime check.
+It's how local manual testing and the e2e suite both seed a tenant through the API rather than
+touching the database directly.

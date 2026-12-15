@@ -1,15 +1,19 @@
 <!--
 Sync Impact Report
 ==================
-Version change: [TEMPLATE] → 1.0.0 (initial ratification)
-Modified principles: n/a (first adoption; prior file was an unfilled template)
-Added sections:
-  - Core Principles I–VI (Module Boundaries via Composition Root; Tenant Isolation Is
-    Non-Negotiable; Test Coverage Before Merge; Auth & Secret Handling; Runtime Theming &
-    Pluggability Without Rebuilds; Dev/Prod Parity)
-  - Technology & Architectural Constraints
-  - Development Workflow & Quality Gates
-  - Governance
+Version change: 1.0.0 → 2.0.0 (backward-incompatible redefinition)
+Modified principles:
+  - I. Module Boundaries via Composition Root → I. Layered Architecture via Composition Root
+    (redefined: backend endpoints move from minimal-API Map* registration to ASP.NET Core MVC
+    Controllers, with a mandated Controller → Service → Repository → Entity layering per module,
+    applied with no dev-tooling exception; RequireModule's mechanism changes from a minimal-API
+    RouteGroupBuilder endpoint filter to an MVC action filter)
+  - V. Runtime Theming & Pluggability Without Rebuilds — updated its reference to the
+    module-enablement check to point at Principle I's new filter mechanism instead of the retired
+    `.RequireModule` RouteGroupBuilder extension
+  - Technology & Architectural Constraints — backend stack line updated from "ASP.NET Core minimal
+    APIs" to "ASP.NET Core MVC Controllers" with the layering restated
+Added sections: none
 Removed sections: none
 Templates requiring updates:
   - .specify/templates/plan-template.md — ✅ no changes needed (Constitution Check gate reads
@@ -17,27 +21,51 @@ Templates requiring updates:
   - .specify/templates/spec-template.md — ✅ no changes needed
   - .specify/templates/tasks-template.md — ✅ no changes needed
   - .claude/commands/speckit-*.md — ✅ no changes needed (read constitution.md at runtime)
-Follow-up TODOs: none — all placeholders resolved from CLAUDE.md / README.md, which are the
-  repo's own authoritative record of these decisions.
+Follow-up TODOs: none in this document. Deferred non-governance intents (the actual code migration
+  and CLAUDE.md/README.md/backend/README.md doc updates) are listed in this command's Next Actions
+  section, not executed here per the constitution command's scope guard.
 -->
 
 # White Label Constitution
 
 ## Core Principles
 
-### I. Module Boundaries via Composition Root
+### I. Layered Architecture via Composition Root
 `backend/src/Host` MUST remain the only place that enumerates feature modules, as one explicit
 array in `Program.cs`. A new feature MUST ship as a self-contained class library under
 `backend/src/Modules/<Name>` implementing `IWhiteLabelModule`, registered with exactly one array
 entry plus one `ProjectReference`. Modules MUST NOT reference Host directly — Host depends on every
-module, so the reverse would be circular; a module that needs to read `AppDbContext` MUST define
-its own narrow interface (e.g. `ITenantRepository`) and let Host supply the implementation. A
-module's routes MUST be wrapped in `.RequireModule("<Name>")` so per-tenant enablement is checked
-per request, not at startup — every module's services and routes are wired unconditionally for
-every tenant, since one process serves all tenants simultaneously.
-**Rationale**: this is what lets the same deployed binary serve tenants with different enabled
-feature sets without per-tenant builds, while keeping module code decoupled enough to add, remove,
-or disable without touching unrelated modules.
+module, so the reverse would be circular.
+
+Each module MUST be organized into four layers, each depending only inward
+(Controllers → Services → Repositories → Entities), with no exception for dev-only or tooling
+endpoints:
+- **Controllers** (presentation): ASP.NET Core MVC `[ApiController]` classes. Minimal-API
+  `Map*`-style endpoint registration MUST NOT be used for any mapped route, including
+  local/dev-only tooling endpoints.
+- **Services** (application/business logic): a module's business logic MUST live in a dedicated
+  service class behind an interface (e.g. `IAuthService`/`AuthService`). A controller action MUST
+  do nothing beyond translating the HTTP request into a service call and mapping the result to an
+  `IActionResult` — it MUST NOT contain business logic itself.
+- **Repositories** (data access): data access MUST stay behind a repository interface defined by
+  the module (or `SharedKernel` when shared across modules). A module that needs `AppDbContext`
+  MUST define its own narrow interface (e.g. `ITenantRepository`) and let Host supply the EF Core
+  implementation (e.g. `EfTenantRepository`) — this is how a module gets data access without the
+  circular Host↔module reference above.
+- **Entities** (domain): the innermost layer, with no framework-specific business logic; tenant
+  isolation comes from implementing `ITenantScoped`/inheriting `TenantEntity`.
+
+Per-tenant module enablement MUST be checked per request, not at startup — every module's services
+and routes are wired unconditionally for every tenant, since one process serves all tenants
+simultaneously. That check MUST be an MVC filter (an action filter or filter attribute applied to
+a module's controllers) validating the resolved tenant's `EnabledModules` list.
+**Rationale**: the composition-root/module-enumeration rule is what lets the same deployed binary
+serve tenants with different enabled feature sets without per-tenant builds, while keeping module
+code decoupled enough to add, remove, or disable without touching unrelated modules. The four-layer
+split enforces separation of concerns — business logic testable without an HTTP pipeline, data
+access swappable behind an interface, domain entities free of framework coupling — and applying it
+with no dev-tooling exception prevents that exception from quietly becoming the architecture's
+actual shape.
 
 ### II. Tenant Isolation Is Non-Negotiable
 Every tenant-scoped entity MUST implement `ITenantScoped` or inherit `TenantEntity`. No code path
@@ -81,8 +109,9 @@ any one of them reopens a specific, known attack class.
 ### V. Runtime Theming & Pluggability Without Rebuilds
 Per-tenant branding MUST be applied at runtime via CSS custom properties set on
 `document.documentElement`, never via a per-tenant build-time Sass recompile. Per-tenant feature
-enablement MUST be enforced on both sides: the backend via `.RequireModule` against the tenant's
-`EnabledModules`, and the frontend via `canMatch: [featureEnabledGuard('ModuleName')]` on that
+enablement MUST be enforced on both sides: the backend via the module-enablement filter described
+in Principle I against the tenant's `EnabledModules`, and the frontend via
+`canMatch: [featureEnabledGuard('ModuleName')]` on that
 feature's lazy route, so a disabled feature's JS chunk is never downloaded. Adding a feature module
 MUST NOT require a new per-tenant deployment or build artifact.
 **Rationale**: the one-codebase-many-tenants model only holds if theming and feature toggles are
@@ -103,9 +132,10 @@ explicitly-guarded exceptions called out above.
 
 ## Technology & Architectural Constraints
 
-- Backend: .NET 10, ASP.NET Core minimal APIs, EF Core + Npgsql, PostgreSQL. One shared
-  `AppDbContext` lives in Host (not SharedKernel) because only the composition root may know about
-  every module's entity types.
+- Backend: .NET 10, ASP.NET Core MVC Controllers — layered per module as Controllers → Services →
+  Repositories → Entities (Principle I) — EF Core + Npgsql, PostgreSQL. One shared `AppDbContext`
+  lives in Host (not SharedKernel) because only the composition root may know about every module's
+  entity types.
 - Frontend: Angular 22, standalone components only (no NgModules), Signal Forms for all forms,
   `resource`/`httpResource`/`rxResource` as the default for reactive server data — the only
   sanctioned exception is a one-shot bootstrap fetch that must block `provideAppInitializer` on a
@@ -121,10 +151,11 @@ explicitly-guarded exceptions called out above.
 - PRs MUST pass CI (`dotnet build`, `dotnet test`, `dotnet format --verify-no-changes`, frontend
   `npm run lint`, frontend `npm test`) before merge; integration and E2E suites run where the
   change's scope requires them per Principle III.
-- A new feature module MUST follow the four-step checklist in `README.md` ("Adding a new feature
-  module"): class library + `IWhiteLabelModule`, registration in Host's module array, frontend lazy
-  route behind `featureEnabledGuard`, and an `EnabledModules` toggle — skipping a step is treated as
-  an incomplete module, not an acceptable shortcut.
+- A new feature module MUST follow the module checklist in `README.md` ("Adding a new feature
+  module"): class library + `IWhiteLabelModule` implementing the Controller → Service →
+  Repository → Entity layering (Principle I), registration in Host's module array, frontend lazy
+  route behind `featureEnabledGuard`, and an `EnabledModules` toggle — skipping a step is treated
+  as an incomplete module, not an acceptable shortcut.
 - Any deviation from Principles I–VI (an exception to tenant isolation, a module reaching into Host,
   a secret handled outside the documented auth flow) MUST be called out explicitly in the relevant
   plan's Complexity Tracking section with a stated reason and an evaluated simpler alternative.
@@ -146,4 +177,4 @@ for wording/clarification only); update `LAST_AMENDED_DATE`.
 at the plan template's Constitution Check gate before proceeding to task breakdown; an unresolved
 violation blocks progression unless justified per the Complexity Tracking rule above.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-15 | **Last Amended**: 2026-12-15
+**Version**: 2.0.0 | **Ratified**: 2026-12-15 | **Last Amended**: 2026-12-15

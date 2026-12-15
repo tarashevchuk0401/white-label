@@ -17,7 +17,7 @@ See [`CLAUDE.md`](./CLAUDE.md) for the full architecture writeup.
 | | |
 |---|---|
 | Frontend | Angular 22, standalone components, Signal Forms, `httpResource`/`rxResource`, Angular Material |
-| Backend | .NET 10, ASP.NET Core minimal APIs, EF Core + Npgsql |
+| Backend | .NET 10, ASP.NET Core MVC Controllers (layered per module: Controllers → Services → Repositories → Entities), EF Core + Npgsql |
 | Database | PostgreSQL |
 | Auth | Custom JWT on ASP.NET Core Identity (access token in memory, refresh token in an httpOnly cookie) |
 | Unit tests | Vitest (frontend, CLI default), xUnit + Shouldly (backend) |
@@ -91,8 +91,9 @@ See [`infra/README.md`](./infra/README.md) for the one-time Azure/OIDC setup thi
 ## Adding a new feature module
 
 1. New class library under `backend/src/Modules/<Name>`, implementing `IWhiteLabelModule`
-   (`WhiteLabel.SharedKernel.Modules`). Entities inherit `TenantEntity` to get tenant isolation for
-   free. Wrap your route group with `.RequireModule("<Name>")`.
+   (`WhiteLabel.SharedKernel.Modules`), with its own `Controllers/`, `Services/` (business logic
+   behind an interface), and entities inheriting `TenantEntity` to get tenant isolation for free.
+   Apply `[RequireModule("<Name>")]` to your controller.
 2. Add it to the explicit module array in `backend/src/Host/Program.cs` and a `ProjectReference`
    on `WhiteLabel.Host.csproj`.
 3. On the frontend, add a lazy route under `frontend/src/app/features/<name>/` with

@@ -1,8 +1,5 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -13,8 +10,9 @@ namespace WhiteLabel.Modules.Identity;
 
 /// <summary>
 /// Auth is the one module that's always enabled for every tenant (registration/login/tenant-config
-/// have to work before any tenant-specific module gating can even apply), so its endpoints are
-/// never wrapped in RequireModule — unlike every future feature module will be.
+/// have to work before any tenant-specific module gating can even apply), so its controller is
+/// never decorated with <see cref="RequireModuleAttribute"/> — unlike every future feature
+/// module will be.
 ///
 /// Note: unlike a typical module, this one does NOT call AddEntityFrameworkStores&lt;AppDbContext&gt;()
 /// itself, because AppDbContext lives in Host and referencing it here would create a circular
@@ -29,6 +27,8 @@ public sealed class IdentityModule : IWhiteLabelModule
     {
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.AddScoped<ITokenService, TokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ITenantConfigService, TenantConfigService>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 
@@ -55,28 +55,5 @@ public sealed class IdentityModule : IWhiteLabelModule
             });
 
         services.AddAuthorization();
-    }
-
-    public void MapEndpoints(IEndpointRouteBuilder endpoints)
-    {
-        var auth = endpoints.MapGroup("/api/auth");
-        auth.MapPost("/register", AuthEndpoints.RegisterAsync)
-            .WithSummary("Register a new user for the current tenant")
-            .WithDescription("Creates a user scoped to the tenant resolved for this request (subdomain/X-Tenant-Id in development).");
-        auth.MapPost("/login", AuthEndpoints.LoginAsync)
-            .WithSummary("Authenticate and receive an access token")
-            .WithDescription("Returns a short-lived access token in the response body and sets the rotating refresh-token cookie.");
-        auth.MapPost("/refresh", AuthEndpoints.RefreshAsync)
-            .WithSummary("Exchange the refresh-token cookie for a new access token")
-            .WithDescription("Reads the httpOnly refresh_token cookie, rotates it, and returns a new access token.");
-        auth.MapPost("/logout", AuthEndpoints.LogoutAsync)
-            .RequireAuthorization()
-            .WithSummary("Revoke the current refresh-token chain")
-            .WithDescription("Requires a bearer access token. Revokes the refresh-token chain tied to the current session.");
-
-        endpoints.MapGet("/api/tenant-config", AuthEndpoints.GetTenantConfigAsync)
-            .AllowAnonymous()
-            .WithSummary("Fetch the current tenant's public branding/config")
-            .WithDescription("Anonymous endpoint used to theme the frontend before a user signs in.");
     }
 }

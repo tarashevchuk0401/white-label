@@ -1,8 +1,11 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using WhiteLabel.Host;
+using WhiteLabel.Host.Controllers;
+using WhiteLabel.Host.Mvc;
 using WhiteLabel.Host.OpenApi;
 using WhiteLabel.Host.Persistence;
+using WhiteLabel.Host.Services;
 using WhiteLabel.Modules.Identity;
 using WhiteLabel.SharedKernel.Modules;
 using WhiteLabel.SharedKernel.Multitenancy;
@@ -23,6 +26,7 @@ builder.Services.AddScoped<ITenantIdAccessor, TenantIdAccessor>();
 builder.Services.AddScoped<ITenantContext, CurrentTenantService>();
 builder.Services.AddScoped<ITenantRepository, EfTenantRepository>();
 builder.Services.AddScoped<IRefreshTokenStore, EfRefreshTokenStore>();
+builder.Services.AddScoped<IDevTenantService, DevTenantService>();
 
 // The one explicit exception to "modules self-register everything": AddEntityFrameworkStores
 // needs AppDbContext, which Identity's own project can't see without creating a circular
@@ -52,9 +56,21 @@ builder.Services.AddCors(options =>
 // Adding a future module = add it here + one ProjectReference on this project.
 IWhiteLabelModule[] modules = [new IdentityModule()];
 
+var mvcBuilder = builder.Services.AddControllers(options =>
+{
+    // DevTenantsController is dev/test-only tooling (seeds a tenant for manual testing and the
+    // e2e suite) — removing it from the route table entirely outside IsDevelopment() keeps it
+    // truly absent, the same class of mechanism as the retired
+    // if (IsDevelopment()) { app.MapDevEndpoints(); } pattern, not a per-request runtime check.
+    if (!builder.Environment.IsDevelopment())
+    {
+        options.Conventions.Add(new ExcludeOutsideDevelopmentConvention(typeof(DevTenantsController)));
+    }
+});
 foreach (var module in modules)
 {
     module.RegisterServices(builder.Services, builder.Configuration);
+    mvcBuilder.AddApplicationPart(module.GetType().Assembly);
 }
 
 builder.Services.AddOpenApi(options =>
@@ -75,8 +91,6 @@ if (app.Environment.IsDevelopment())
     // (see deploy.yml) specifically to avoid multiple scaled-out instances racing to migrate.
     using var migrationScope = app.Services.CreateScope();
     await migrationScope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-
-    app.MapDevEndpoints();
 }
 
 await SeedRolesAsync(app.Services);
@@ -91,10 +105,7 @@ app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 
-foreach (var module in modules)
-{
-    module.MapEndpoints(app);
-}
+app.MapControllers();
 
 app.Run();
 
