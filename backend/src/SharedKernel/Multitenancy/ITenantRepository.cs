@@ -12,6 +12,12 @@ public interface ITenantRepository
 
     Task<Tenant?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Same lookup as <see cref="FindByIdAsync"/> but change-tracked, for callers that intend to
+    /// mutate the result and persist it via <see cref="SaveChangesAsync"/>.
+    /// </summary>
+    Task<Tenant?> FindTrackedByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task AddAsync(Tenant tenant, CancellationToken cancellationToken = default);
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);

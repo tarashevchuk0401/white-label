@@ -20,7 +20,7 @@ public sealed class CurrentTenantService(
             return null;
         }
 
-        var cacheKey = $"tenant:{tenantId}";
+        var cacheKey = CacheKey(tenantId.Value);
         if (cache.TryGetValue(cacheKey, out Tenant? cached))
         {
             return cached;
@@ -34,4 +34,8 @@ public sealed class CurrentTenantService(
 
         return tenant;
     }
+
+    public void InvalidateTenantCache(Guid tenantId) => cache.Remove(CacheKey(tenantId));
+
+    private static string CacheKey(Guid tenantId) => $"tenant:{tenantId}";
 }

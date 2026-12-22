@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using WhiteLabel.SharedKernel.Modules;
+using WhiteLabel.SharedKernel.Multitenancy;
 
 namespace WhiteLabel.Modules.Identity;
 
@@ -41,6 +42,13 @@ public sealed class IdentityModule : IWhiteLabelModule
             .Configure<IOptions<JwtOptions>>((bearerOptions, jwtOptionsAccessor) =>
             {
                 var jwtOptions = jwtOptionsAccessor.Value;
+
+                // Without this, JwtSecurityTokenHandler's default inbound claim map rewrites the
+                // short "role" claim type back to the long ClaimTypes.Role URI when building the
+                // request's ClaimsPrincipal — defeating TenantClaimTypes.Role and RoleClaimType
+                // below, and silently breaking every [Authorize(Roles: ...)] check.
+                bearerOptions.MapInboundClaims = false;
+
                 bearerOptions.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
@@ -51,6 +59,7 @@ public sealed class IdentityModule : IWhiteLabelModule
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Secret)),
                     ClockSkew = TimeSpan.FromSeconds(30),
+                    RoleClaimType = TenantClaimTypes.Role,
                 };
             });
 

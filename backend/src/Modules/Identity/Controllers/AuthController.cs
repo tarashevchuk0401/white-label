@@ -97,6 +97,16 @@ public sealed class AuthController(IAuthService authService, ITenantConfigServic
         return config is null ? NotFound() : Ok(config);
     }
 
+    [HttpPut("/api/tenant-config")]
+    [Authorize(Roles = AppRoles.Admin)]
+    [EndpointSummary("Replace the current tenant's branding/config")]
+    [EndpointDescription("Requires the Admin role. Replaces name, colors, logo, favicon, fonts, and spacing unit; no validation is applied to the submitted values.")]
+    public async Task<IActionResult> UpdateTenantConfig(UpdateTenantConfigRequest request, CancellationToken cancellationToken)
+    {
+        var config = await tenantConfigService.UpdateCurrentTenantConfigAsync(request, cancellationToken);
+        return config is null ? NotFound() : Ok(config);
+    }
+
     private void SetRefreshTokenCookie(string rawToken, DateTimeOffset expiresAt) =>
         Response.Cookies.Append(RefreshTokenCookieName, rawToken, new CookieOptions
         {

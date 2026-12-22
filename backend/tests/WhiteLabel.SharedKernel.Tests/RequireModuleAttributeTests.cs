@@ -24,6 +24,8 @@ public class RequireModuleAttributeTests
         public Guid? TenantId => tenant?.Id;
 
         public Task<Tenant?> GetTenantAsync(CancellationToken cancellationToken = default) => Task.FromResult(tenant);
+
+        public void InvalidateTenantCache(Guid tenantId) { }
     }
 
     private static ActionExecutingContext CreateContext(ITenantContext tenantContext)

@@ -37,9 +37,21 @@ public class TokenServiceTests
         var (accessToken, _) = CreateService().CreateAccessToken(user, roles: ["Admin", "Member"]);
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(accessToken);
-        var roleValues = jwt.Claims.Where(c => c.Type == System.Security.Claims.ClaimTypes.Role).Select(c => c.Value);
+        var roleValues = jwt.Claims.Where(c => c.Type == TenantClaimTypes.Role).Select(c => c.Value);
 
         roleValues.ShouldBe(["Admin", "Member"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void CreateAccessToken_UsesShortRoleClaimType_NotDefaultClaimTypesRole()
+    {
+        var user = CreateUser();
+        var (accessToken, _) = CreateService().CreateAccessToken(user, roles: ["Admin"]);
+
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(accessToken);
+
+        jwt.Claims.ShouldContain(c => c.Type == "role" && c.Value == "Admin");
+        jwt.Claims.ShouldNotContain(c => c.Type == System.Security.Claims.ClaimTypes.Role);
     }
 
     [Fact]

@@ -26,7 +26,7 @@ public sealed class TokenService(IOptions<JwtOptions> jwtOptions) : ITokenServic
             claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email));
         }
 
-        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+        claims.AddRange(roles.Select(role => new Claim(TenantClaimTypes.Role, role)));
 
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);

@@ -19,6 +19,9 @@ public class CurrentTenantServiceTests
         public Task<Tenant?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(TenantToReturn?.Id == id ? TenantToReturn : null);
 
+        public Task<Tenant?> FindTrackedByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(TenantToReturn?.Id == id ? TenantToReturn : null);
+
         public Task AddAsync(Tenant tenant, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task SaveChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;

@@ -20,3 +20,20 @@ public sealed record TenantConfigResponse(
     string BodyFont,
     int SpacingUnitPx,
     IReadOnlyCollection<string> EnabledModules);
+
+/// <summary>
+/// Full-replace update of the editable branding fields — everything on <see cref="TenantConfigResponse"/>
+/// except <c>Slug</c> (routing-sensitive) and <c>EnabledModules</c> (module management, not branding).
+/// Null <see cref="HeadingFont"/>/<see cref="BodyFont"/>/<see cref="SpacingUnitPx"/> resets that field to
+/// "not customized", same as an un-set <see cref="WhiteLabel.SharedKernel.Entities.TenantThemeExtras"/>.
+/// No validation is applied to any field — see design.md.
+/// </summary>
+public sealed record UpdateTenantConfigRequest(
+    string Name,
+    string PrimaryColor,
+    string SecondaryColor,
+    string? LogoUrl,
+    string? FaviconUrl,
+    string? HeadingFont,
+    string? BodyFont,
+    int? SpacingUnitPx);
