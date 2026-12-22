@@ -16,14 +16,14 @@ public class TokenServiceTests
         Id = Guid.NewGuid(),
         TenantId = Guid.NewGuid(),
         Email = "user@example.com",
-        UserName = "user@example.com",
+        PasswordHash = "hash",
     };
 
     [Fact]
     public void CreateAccessToken_IncludesTenantIdClaim()
     {
         var user = CreateUser();
-        var (accessToken, _) = CreateService().CreateAccessToken(user, roles: []);
+        var (accessToken, _) = CreateService().CreateAccessToken(user, Role.Member);
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(accessToken);
 
@@ -31,22 +31,22 @@ public class TokenServiceTests
     }
 
     [Fact]
-    public void CreateAccessToken_IncludesRoleClaims()
+    public void CreateAccessToken_IncludesExactlyOneRoleClaim()
     {
         var user = CreateUser();
-        var (accessToken, _) = CreateService().CreateAccessToken(user, roles: ["Admin", "Member"]);
+        var (accessToken, _) = CreateService().CreateAccessToken(user, Role.Admin);
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(accessToken);
-        var roleValues = jwt.Claims.Where(c => c.Type == TenantClaimTypes.Role).Select(c => c.Value);
+        var roleValues = jwt.Claims.Where(c => c.Type == TenantClaimTypes.Role).Select(c => c.Value).ToList();
 
-        roleValues.ShouldBe(["Admin", "Member"], ignoreOrder: true);
+        roleValues.ShouldBe(["Admin"]);
     }
 
     [Fact]
     public void CreateAccessToken_UsesShortRoleClaimType_NotDefaultClaimTypesRole()
     {
         var user = CreateUser();
-        var (accessToken, _) = CreateService().CreateAccessToken(user, roles: ["Admin"]);
+        var (accessToken, _) = CreateService().CreateAccessToken(user, Role.Admin);
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(accessToken);
 

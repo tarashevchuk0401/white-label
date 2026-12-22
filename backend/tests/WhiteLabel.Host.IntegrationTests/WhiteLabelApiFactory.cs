@@ -21,8 +21,8 @@ public sealed class WhiteLabelApiFactory : WebApplicationFactory<Program>, IAsyn
     {
         await _postgres.StartAsync();
 
-        // Forces the host (and Program.cs's dev-only auto-migrate + role seeding) to run now,
-        // rather than lazily on the first test's first request.
+        // Forces the host (and Program.cs's dev-only auto-migrate step) to run now, rather than
+        // lazily on the first test's first request.
         _ = Services;
     }
 

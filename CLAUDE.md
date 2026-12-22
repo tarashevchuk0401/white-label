@@ -34,6 +34,10 @@ must already be running via `docker compose up -d`). `npm run test:ui` for the i
 
 ## Architecture
 
+See `backend/ARCHITECTURE.md` for the backend's layering and module structure explained via
+NestJS equivalents, and for why it's a modular monolith rather than a literal Clean Architecture
+per-layer project split.
+
 ### Backend: modular monolith, layered per module, one shared DbContext
 
 `backend/src/Host` is the composition root — the **only** place that enumerates modules, as one
@@ -58,11 +62,17 @@ applied to a module's controller, checked against the tenant's `EnabledModules` 
 
 `AppDbContext` (`backend/src/Host/Persistence/AppDbContext.cs`) is the one shared DbContext for the
 whole app, deliberately living in **Host**, not SharedKernel — it needs to see every module's entity
-types (`ApplicationUser`/`ApplicationRole` today), and only the composition root is allowed to know
-about every module. Modules that need to query it do so via `ITenantRepository`/`IRefreshTokenStore`
--style interfaces they define themselves, implemented in Host (`EfTenantRepository`,
-`EfRefreshTokenStore`) — this is what keeps a module from needing a direct reference to Host (which
-would be circular, since Host already references every module).
+types (`ApplicationUser` today), and only the composition root is allowed to know about every
+module. Modules that need to query it do so via `ITenantRepository`/`IRefreshTokenStore`/
+`IUserRepository`-style interfaces they define themselves, implemented in Host
+(`EfTenantRepository`, `EfRefreshTokenStore`, `EfUserRepository`) — this is what keeps a module
+from needing a direct reference to Host (which would be circular, since Host already references
+every module). `dotnet ef migrations add`/`database update` use a separate
+`AppDbContextFactory` (`IDesignTimeDbContextFactory<AppDbContext>`) with a placeholder connection
+string, because the real one (`ConnectionStrings:Default`) is deliberately empty in
+`appsettings.json` and only injected via env var at runtime — and building the `NpgsqlDataSource`
+that backs the native `Role` enum mapping validates the connection string eagerly, which the
+design-time tooling otherwise has none of.
 
 A future feature module: new class library under `src/Modules/<Name>`, implementing
 `IWhiteLabelModule`, with its own `Controllers/`/`Services/` following the layering above; entities
@@ -93,17 +103,40 @@ subdomain in production, or the `X-Tenant-Id` header / `?tenant=` query param in
 
 ### Auth
 
-Custom JWT on ASP.NET Core Identity. Access token (15 min) returned in the response body, held
-**in memory only** on the frontend. Refresh token (14 days) is opaque, stored **hashed**, set as an
-`httpOnly, Secure, SameSite=Strict` cookie — rotated on every use with reuse-detection (presenting
-an already-rotated token revokes the rest of that chain). See `infra/README.md` for why
+Custom JWT over a plain `Users` table — **not** `UserManager`/`SignInManager`/`RoleManager` or
+`IdentityDbContext`. `ApplicationUser` is a plain entity (`TenantId`, `Email`, `PasswordHash`,
+`Role`, `AccessFailedCount`, `LockoutEnd`), mapped to a `Users` table (not `AspNetUsers`).
+Password hashing reuses `Microsoft.AspNetCore.Identity.PasswordHasher<ApplicationUser>` directly
+(the same hasher `UserManager` called internally) — only the generic multi-role/external-login/
+claims/token-provider machinery around it was dropped, since this app never used any of that.
+Failed-login lockout (5 attempts, 5-minute lockout — Identity's old defaults, now explicit
+constants in `AuthService`) is reimplemented directly against `AccessFailedCount`/`LockoutEnd`.
+
+Role is a single enum per user (`Role.Member`/`Role.Admin`, defined in
+`Modules/Identity/Entities/Role.cs`), mapped to a **native Postgres enum type** (not a join
+table) — there is no `RoleManager` and no `AspNetRoles`/`AspNetUserRoles` table. A small
+`RoleNames` class provides compile-time-constant string mirrors purely for
+`[Authorize(Roles = ...)]`, which can't accept an enum member directly; every other read/write
+uses the `Role` enum. See `backend/ARCHITECTURE.md` for more on this split.
+
+Email is matched **case-insensitively** for registration uniqueness and login — normalized to
+lowercase once at write time and once at lookup time
+(`WhiteLabel.SharedKernel.Text.IdentifierNormalization`), not via a database collation extension.
+The same normalization applies to tenant slugs (`EfTenantRepository`).
+
+Access token (15 min) returned in the response body, held **in memory only** on the frontend.
+Refresh token (14 days) is opaque, stored **hashed**, set as an `httpOnly, Secure,
+SameSite=Strict` cookie — rotated on every use with reuse-detection (presenting an
+already-rotated token revokes the rest of that chain). See `infra/README.md` for why
 `SameSite=Strict` requires the API and frontend to share a parent domain in production.
 
 `IdentityModule.RegisterServices` does **not** read `IConfiguration` eagerly to build the JWT
 signing key — it binds `JwtBearerOptions` lazily via `IOptions<JwtOptions>` instead. Reading it
 eagerly broke `WebApplicationFactory`-based integration tests, because its config overrides aren't
 merged into `IConfiguration` until `builder.Build()` runs, which is after any eager read in
-`Program.cs`'s top-level statements.
+`Program.cs`'s top-level statements. The same reasoning applies to `AppDbContext`'s Npgsql/`Role`
+enum wiring in `Program.cs` — the connection string is read inside `AddDbContext`'s factory
+callback, not at the top level.
 
 ### Frontend
 

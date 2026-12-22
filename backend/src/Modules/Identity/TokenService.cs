@@ -12,21 +12,20 @@ public sealed class TokenService(IOptions<JwtOptions> jwtOptions) : ITokenServic
 {
     private readonly JwtOptions _options = jwtOptions.Value;
 
-    public (string AccessToken, DateTimeOffset ExpiresAt) CreateAccessToken(ApplicationUser user, IEnumerable<string> roles)
+    public (string AccessToken, DateTimeOffset ExpiresAt) CreateAccessToken(ApplicationUser user, Role role)
     {
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new(TenantClaimTypes.TenantId, user.TenantId.ToString()),
+            new(TenantClaimTypes.Role, role.ToString()),
         };
 
         if (!string.IsNullOrEmpty(user.Email))
         {
             claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email));
         }
-
-        claims.AddRange(roles.Select(role => new Claim(TenantClaimTypes.Role, role)));
 
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);

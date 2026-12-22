@@ -1,8 +1,10 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Json;
 using Shouldly;
 using WhiteLabel.Modules.Identity;
 using WhiteLabel.SharedKernel.Entities;
+using WhiteLabel.SharedKernel.Multitenancy;
 
 namespace WhiteLabel.Host.IntegrationTests;
 
@@ -36,6 +38,61 @@ public class AuthEndpointsTests(WhiteLabelApiFactory factory) : IClassFixture<Wh
 
         var auth = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
         auth!.AccessToken.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task RegisterThenLogin_CaseInsensitiveEmail_Succeeds()
+    {
+        var tenant = NewTenant("Case Insensitive Tenant");
+        await factory.SeedTenantAsync(tenant);
+        var client = CreateClientForTenant(tenant.Slug);
+        var email = $"Mixed.Case-{Guid.NewGuid():N}@Example.com";
+
+        var registerResponse = await client.PostAsJsonAsync("/api/auth/register", new { email, password = Password });
+        registerResponse.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new { email = email.ToUpperInvariant(), password = Password });
+
+        loginResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Register_DuplicateEmail_DifferentCasing_IsRejected()
+    {
+        var tenant = NewTenant("Duplicate Case Tenant");
+        await factory.SeedTenantAsync(tenant);
+        var client = CreateClientForTenant(tenant.Slug);
+        var email = $"dup-{Guid.NewGuid():N}@example.com";
+
+        var first = await client.PostAsJsonAsync("/api/auth/register", new { email, password = Password });
+        first.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var second = await client.PostAsJsonAsync(
+            "/api/auth/register",
+            new { email = email.ToUpperInvariant(), password = Password });
+
+        second.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Login_Success_AccessTokenContainsExactlyOneRoleClaim()
+    {
+        var tenant = NewTenant("Single Role Tenant");
+        await factory.SeedTenantAsync(tenant);
+        var client = CreateClientForTenant(tenant.Slug);
+        var email = $"user-{Guid.NewGuid():N}@example.com";
+        await client.PostAsJsonAsync("/api/auth/register", new { email, password = Password });
+
+        var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password });
+        var auth = await loginResponse.Content.ReadFromJsonAsync<AuthResponse>();
+
+        var jwt = new JwtSecurityTokenHandler().ReadJwtToken(auth!.AccessToken);
+        var roleClaims = jwt.Claims.Where(c => c.Type == TenantClaimTypes.Role).ToList();
+
+        roleClaims.Count.ShouldBe(1);
+        roleClaims[0].Value.ShouldBe("Member");
     }
 
     [Fact]

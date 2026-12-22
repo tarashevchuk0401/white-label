@@ -98,7 +98,7 @@ public sealed class AuthController(IAuthService authService, ITenantConfigServic
     }
 
     [HttpPut("/api/tenant-config")]
-    [Authorize(Roles = AppRoles.Admin)]
+    [Authorize(Roles = RoleNames.Admin)]
     [EndpointSummary("Replace the current tenant's branding/config")]
     [EndpointDescription("Requires the Admin role. Replaces name, colors, logo, favicon, fonts, and spacing unit; no validation is applied to the submitted values.")]
     public async Task<IActionResult> UpdateTenantConfig(UpdateTenantConfigRequest request, CancellationToken cancellationToken)

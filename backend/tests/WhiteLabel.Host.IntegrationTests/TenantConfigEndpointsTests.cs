@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -33,13 +32,13 @@ public class TenantConfigEndpointsTests(WhiteLabelApiFactory factory) : IClassFi
         if (promoteToAdmin)
         {
             using var scope = factory.Services.CreateScope();
-            // FindByEmailAsync goes through the tenant-scoped global query filter, which has
-            // nothing to resolve against outside a real HTTP request — read the user directly,
-            // bypassing the filter, instead.
+            // The repository's lookups go through the tenant-scoped global query filter, which
+            // has nothing to resolve against outside a real HTTP request — read the user
+            // directly, bypassing the filter, instead.
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var user = await db.Users.IgnoreQueryFilters().SingleAsync(u => u.Email == email);
-            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            await userManager.AddToRoleAsync(user, AppRoles.Admin);
+            var user = await db.Set<ApplicationUser>().IgnoreQueryFilters().SingleAsync(u => u.Email == email);
+            user.Role = Role.Admin;
+            await db.SaveChangesAsync();
         }
 
         var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new { email, password = Password });

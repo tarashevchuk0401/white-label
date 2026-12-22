@@ -8,6 +8,22 @@ namespace WhiteLabel.Host.IntegrationTests;
 public class EfTenantRepositoryTests(WhiteLabelApiFactory factory) : IClassFixture<WhiteLabelApiFactory>
 {
     [Fact]
+    public async Task FindBySlugAsync_MatchesRegardlessOfCasing()
+    {
+        var slug = $"tenant-{Guid.NewGuid():N}";
+        var tenant = new Tenant { Id = Guid.NewGuid(), Slug = slug, Name = "Mixed Case Tenant" };
+        await factory.SeedTenantAsync(tenant);
+
+        using var scope = factory.Services.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
+
+        var found = await repository.FindBySlugAsync(slug.ToUpperInvariant());
+
+        found.ShouldNotBeNull();
+        found.Id.ShouldBe(tenant.Id);
+    }
+
+    [Fact]
     public async Task FindTrackedByIdAsync_MutationPersists_AfterSaveChanges()
     {
         var tenant = new Tenant { Id = Guid.NewGuid(), Slug = $"tenant-{Guid.NewGuid():N}", Name = "Original Name" };

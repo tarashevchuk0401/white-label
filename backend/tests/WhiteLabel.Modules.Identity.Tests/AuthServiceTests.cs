@@ -1,11 +1,6 @@
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Moq;
 using Shouldly;
-using WhiteLabel.SharedKernel.Entities;
 using WhiteLabel.SharedKernel.Multitenancy;
 
 namespace WhiteLabel.Modules.Identity.Tests;
@@ -17,35 +12,12 @@ namespace WhiteLabel.Modules.Identity.Tests;
 /// </summary>
 public class AuthServiceTests
 {
-    private static Mock<UserManager<ApplicationUser>> CreateUserManagerMock()
-    {
-        var store = new Mock<IUserStore<ApplicationUser>>();
-        return new Mock<UserManager<ApplicationUser>>(store.Object, null!, null!, null!, null!, null!, null!, null!, null!);
-    }
-
-    private static Mock<SignInManager<ApplicationUser>> CreateSignInManagerMock(UserManager<ApplicationUser> userManager)
-    {
-        var contextAccessor = new Mock<IHttpContextAccessor>();
-        var claimsFactory = new Mock<IUserClaimsPrincipalFactory<ApplicationUser>>();
-        var schemes = new Mock<IAuthenticationSchemeProvider>();
-        var confirmation = new Mock<IUserConfirmation<ApplicationUser>>();
-
-        return new Mock<SignInManager<ApplicationUser>>(
-            userManager,
-            contextAccessor.Object,
-            claimsFactory.Object,
-            Options.Create(new IdentityOptions()),
-            NullLogger<SignInManager<ApplicationUser>>.Instance,
-            schemes.Object,
-            confirmation.Object);
-    }
-
     private static ApplicationUser CreateUser(Guid tenantId) => new()
     {
         Id = Guid.NewGuid(),
         TenantId = tenantId,
         Email = "user@example.com",
-        UserName = "user@example.com",
+        PasswordHash = "stored-hash",
     };
 
     private static RefreshToken CreateActiveRefreshToken(Guid userId, string hash) => new()
@@ -59,20 +31,15 @@ public class AuthServiceTests
 
     private sealed class Fixture
     {
-        public Mock<UserManager<ApplicationUser>> UserManager { get; } = CreateUserManagerMock();
-        public Mock<SignInManager<ApplicationUser>> SignInManager { get; }
+        public Mock<IUserRepository> UserRepository { get; } = new();
+        public Mock<IPasswordHasher<ApplicationUser>> PasswordHasher { get; } = new();
         public Mock<ITenantContext> TenantContext { get; } = new();
         public Mock<ITokenService> TokenService { get; } = new();
         public Mock<IRefreshTokenStore> RefreshTokenStore { get; } = new();
 
-        public Fixture()
-        {
-            SignInManager = CreateSignInManagerMock(UserManager.Object);
-        }
-
         public AuthService CreateService() => new(
-            UserManager.Object,
-            SignInManager.Object,
+            UserRepository.Object,
+            PasswordHasher.Object,
             TenantContext.Object,
             TokenService.Object,
             RefreshTokenStore.Object);
@@ -90,44 +57,51 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task RegisterAsync_Success_AddsUserToMemberRole()
+    public async Task RegisterAsync_Success_CreatesUserWithMemberRole()
     {
         var fixture = new Fixture();
         var tenantId = Guid.NewGuid();
         fixture.TenantContext.SetupGet(t => t.TenantId).Returns(tenantId);
-        fixture.UserManager
-            .Setup(m => m.CreateAsync(It.IsAny<ApplicationUser>(), "Password123!"))
-            .ReturnsAsync(IdentityResult.Success);
+        fixture.UserRepository
+            .Setup(r => r.FindByEmailAsync("new@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ApplicationUser?)null);
+        fixture.PasswordHasher
+            .Setup(h => h.HashPassword(It.IsAny<ApplicationUser>(), "Password123!"))
+            .Returns("hashed-password");
 
         var result = await fixture.CreateService().RegisterAsync("new@example.com", "Password123!");
 
         result.Outcome.ShouldBe(RegisterOutcome.Success);
-        fixture.UserManager.Verify(
-            m => m.AddToRoleAsync(It.Is<ApplicationUser>(u => u.TenantId == tenantId), AppRoles.Member),
+        fixture.UserRepository.Verify(
+            r => r.AddAsync(
+                It.Is<ApplicationUser>(u => u.TenantId == tenantId && u.Role == Role.Member && u.PasswordHash == "hashed-password"),
+                It.IsAny<CancellationToken>()),
             Times.Once);
+        fixture.UserRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task RegisterAsync_ValidationFailed_ReturnsErrors()
+    public async Task RegisterAsync_DuplicateEmail_ReturnsValidationFailed()
     {
         var fixture = new Fixture();
         fixture.TenantContext.SetupGet(t => t.TenantId).Returns(Guid.NewGuid());
-        fixture.UserManager
-            .Setup(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()))
-            .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Password too weak" }));
+        fixture.UserRepository
+            .Setup(r => r.FindByEmailAsync("new@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateUser(Guid.NewGuid()));
 
-        var result = await fixture.CreateService().RegisterAsync("new@example.com", "weak");
+        var result = await fixture.CreateService().RegisterAsync("new@example.com", "Password123!");
 
         result.Outcome.ShouldBe(RegisterOutcome.ValidationFailed);
-        result.Errors.ShouldNotBeNull();
-        result.Errors.ShouldContain("Password too weak");
+        fixture.UserRepository.Verify(r => r.AddAsync(It.IsAny<ApplicationUser>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task LoginAsync_UnknownEmail_ReturnsInvalidCredentials()
     {
         var fixture = new Fixture();
-        fixture.UserManager.Setup(m => m.FindByEmailAsync(It.IsAny<string>())).ReturnsAsync((ApplicationUser?)null);
+        fixture.UserRepository
+            .Setup(r => r.FindByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ApplicationUser?)null);
 
         var result = await fixture.CreateService().LoginAsync("nobody@example.com", "Password123!");
 
@@ -135,18 +109,54 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_WrongPassword_ReturnsInvalidCredentials()
+    public async Task LoginAsync_WrongPassword_ReturnsInvalidCredentialsAndIncrementsFailedCount()
     {
         var fixture = new Fixture();
         var user = CreateUser(Guid.NewGuid());
-        fixture.UserManager.Setup(m => m.FindByEmailAsync(user.Email!)).ReturnsAsync(user);
-        fixture.SignInManager
-            .Setup(s => s.CheckPasswordSignInAsync(user, "wrong", true))
-            .ReturnsAsync(SignInResult.Failed);
+        fixture.UserRepository.Setup(r => r.FindByEmailAsync(user.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        fixture.PasswordHasher
+            .Setup(h => h.VerifyHashedPassword(user, user.PasswordHash, "wrong"))
+            .Returns(PasswordVerificationResult.Failed);
 
-        var result = await fixture.CreateService().LoginAsync(user.Email!, "wrong");
+        var result = await fixture.CreateService().LoginAsync(user.Email, "wrong");
 
         result.Outcome.ShouldBe(LoginOutcome.InvalidCredentials);
+        user.AccessFailedCount.ShouldBe(1);
+        fixture.UserRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task LoginAsync_FifthFailedAttempt_LocksAccountAndResetsCounter()
+    {
+        var fixture = new Fixture();
+        var user = CreateUser(Guid.NewGuid());
+        user.AccessFailedCount = 4;
+        fixture.UserRepository.Setup(r => r.FindByEmailAsync(user.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        fixture.PasswordHasher
+            .Setup(h => h.VerifyHashedPassword(user, user.PasswordHash, "wrong"))
+            .Returns(PasswordVerificationResult.Failed);
+
+        await fixture.CreateService().LoginAsync(user.Email, "wrong");
+
+        user.AccessFailedCount.ShouldBe(0);
+        user.LockoutEnd.ShouldNotBeNull();
+        user.LockoutEnd!.Value.ShouldBeGreaterThan(DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task LoginAsync_LockedOutAccount_ReturnsInvalidCredentials_WithoutCheckingPassword()
+    {
+        var fixture = new Fixture();
+        var user = CreateUser(Guid.NewGuid());
+        user.LockoutEnd = DateTimeOffset.UtcNow.AddMinutes(5);
+        fixture.UserRepository.Setup(r => r.FindByEmailAsync(user.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+
+        var result = await fixture.CreateService().LoginAsync(user.Email, "Password123!");
+
+        result.Outcome.ShouldBe(LoginOutcome.InvalidCredentials);
+        fixture.PasswordHasher.Verify(
+            h => h.VerifyHashedPassword(It.IsAny<ApplicationUser>(), It.IsAny<string>(), It.IsAny<string>()),
+            Times.Never);
     }
 
     [Fact]
@@ -154,19 +164,18 @@ public class AuthServiceTests
     {
         var fixture = new Fixture();
         var user = CreateUser(Guid.NewGuid());
-        fixture.UserManager.Setup(m => m.FindByEmailAsync(user.Email!)).ReturnsAsync(user);
-        fixture.UserManager.Setup(m => m.GetRolesAsync(user)).ReturnsAsync(["Member"]);
-        fixture.SignInManager
-            .Setup(s => s.CheckPasswordSignInAsync(user, "Password123!", true))
-            .ReturnsAsync(SignInResult.Success);
+        fixture.UserRepository.Setup(r => r.FindByEmailAsync(user.Email, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        fixture.PasswordHasher
+            .Setup(h => h.VerifyHashedPassword(user, user.PasswordHash, "Password123!"))
+            .Returns(PasswordVerificationResult.Success);
         fixture.TokenService
-            .Setup(t => t.CreateAccessToken(user, It.IsAny<IEnumerable<string>>()))
+            .Setup(t => t.CreateAccessToken(user, Role.Member))
             .Returns(("access-token", DateTimeOffset.UtcNow.AddMinutes(15)));
         fixture.TokenService
             .Setup(t => t.CreateRefreshToken())
             .Returns(("raw-refresh-token", "hashed", DateTimeOffset.UtcNow.AddDays(14)));
 
-        var result = await fixture.CreateService().LoginAsync(user.Email!, "Password123!");
+        var result = await fixture.CreateService().LoginAsync(user.Email, "Password123!");
 
         result.Outcome.ShouldBe(LoginOutcome.Success);
         result.AccessToken.ShouldBe("access-token");
@@ -226,10 +235,9 @@ public class AuthServiceTests
         var token = CreateActiveRefreshToken(user.Id, "old-hash");
         fixture.TokenService.Setup(t => t.Hash("raw")).Returns("old-hash");
         fixture.RefreshTokenStore.Setup(s => s.FindByHashAsync("old-hash", It.IsAny<CancellationToken>())).ReturnsAsync(token);
-        fixture.UserManager.Setup(m => m.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
-        fixture.UserManager.Setup(m => m.GetRolesAsync(user)).ReturnsAsync([]);
+        fixture.UserRepository.Setup(r => r.FindByIdAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(user);
         fixture.TokenService
-            .Setup(t => t.CreateAccessToken(user, It.IsAny<IEnumerable<string>>()))
+            .Setup(t => t.CreateAccessToken(user, Role.Member))
             .Returns(("new-access-token", DateTimeOffset.UtcNow.AddMinutes(15)));
         fixture.TokenService
             .Setup(t => t.CreateRefreshToken())
