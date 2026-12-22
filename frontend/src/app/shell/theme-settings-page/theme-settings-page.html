@@ -1,0 +1,22 @@
+<app-page-shell>
+  <h1>Theme settings</h1>
+
+  <div class="editor-card">
+    <textarea
+      data-testid="theme-settings-json"
+      rows="14"
+      cols="60"
+      [value]="draftText()"
+      (input)="onInput($event)"
+    ></textarea>
+
+    <app-error-message [message]="errorMessage()" testId="theme-settings-error" />
+
+    <div class="actions">
+      <button mat-flat-button data-testid="theme-settings-save" (click)="save()">Save</button>
+      <button mat-stroked-button data-testid="theme-settings-cancel" (click)="goHome()">
+        Cancel
+      </button>
+    </div>
+  </div>
+</app-page-shell>

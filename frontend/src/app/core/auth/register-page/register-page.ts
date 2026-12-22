@@ -5,11 +5,22 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../auth.service';
+import { PageShell } from '../../../shared/ui/page-shell/page-shell';
+import { ErrorMessage } from '../../../shared/ui/error-message/error-message';
 
 @Component({
   selector: 'app-register-page',
-  imports: [FormField, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    FormField,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    PageShell,
+    ErrorMessage,
+  ],
   templateUrl: './register-page.html',
+  styleUrl: './register-page.scss',
 })
 export class RegisterPage {
   protected readonly model = signal({ email: '', password: '' });

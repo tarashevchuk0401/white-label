@@ -4,6 +4,29 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponse } from './auth.models';
 
+// Decodes the JWT payload we already fully trust (it's the same token used to authenticate every
+// API call) without pulling in a JWT library for one field. Returns null on anything malformed
+// rather than throwing, since a token should always be well-formed but this is still parsing
+// untrusted-shaped input.
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const payload = token.split('.')[1];
+  if (!payload) {
+    return null;
+  }
+  try {
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((char) => `%${char.charCodeAt(0).toString(16).padStart(2, '0')}`)
+        .join(''),
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -14,6 +37,23 @@ export class AuthService {
   private readonly _accessToken = signal<string | null>(null);
 
   readonly isAuthenticated = computed(() => this._accessToken() !== null);
+
+  // The backend issues the role claim under the short type "role" (see TenantClaimTypes.Role),
+  // not the default long ClaimTypes.Role URI, specifically so it can be read directly here.
+  // ASP.NET Core serializes a single role as a string and multiple roles as a string array.
+  readonly roles = computed<string[]>(() => {
+    const token = this._accessToken();
+    if (!token) {
+      return [];
+    }
+    const role = decodeJwtPayload(token)?.['role'];
+    if (role == null) {
+      return [];
+    }
+    return Array.isArray(role) ? role : [role];
+  });
+
+  readonly isAdmin = computed(() => this.roles().includes('Admin'));
 
   get accessToken(): string | null {
     return this._accessToken();

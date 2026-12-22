@@ -5,11 +5,22 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../auth.service';
+import { PageShell } from '../../../shared/ui/page-shell/page-shell';
+import { ErrorMessage } from '../../../shared/ui/error-message/error-message';
 
 @Component({
   selector: 'app-login-page',
-  imports: [FormField, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    FormField,
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    PageShell,
+    ErrorMessage,
+  ],
   templateUrl: './login-page.html',
+  styleUrl: './login-page.scss',
 })
 export class LoginPage {
   protected readonly model = signal({ email: '', password: '' });
