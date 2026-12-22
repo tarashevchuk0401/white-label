@@ -16,4 +16,7 @@ public sealed record TenantConfigResponse(
     string SecondaryColor,
     string? LogoUrl,
     string? FaviconUrl,
+    string HeadingFont,
+    string BodyFont,
+    int SpacingUnitPx,
     IReadOnlyCollection<string> EnabledModules);

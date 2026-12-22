@@ -19,6 +19,14 @@ public sealed class TenantConfigService(ITenantContext tenantContext) : ITenantC
             tenant.SecondaryColor,
             tenant.LogoUrl,
             tenant.FaviconUrl,
+            tenant.ThemeExtras.HeadingFont ?? DefaultFont,
+            tenant.ThemeExtras.BodyFont ?? DefaultFont,
+            tenant.ThemeExtras.SpacingUnitPx ?? DefaultSpacingUnitPx,
             tenant.EnabledModules);
     }
+
+    // Defaults are applied here, not stored on Tenant.ThemeExtras, so a null field there keeps
+    // meaning "tenant hasn't customized this" rather than "tenant chose Roboto/8px".
+    private const string DefaultFont = "Roboto";
+    private const int DefaultSpacingUnitPx = 8;
 }

@@ -11,5 +11,8 @@ public interface IDevTenantService
         string? primaryColor,
         string? secondaryColor,
         IReadOnlyCollection<string>? enabledModules,
+        string? headingFont = null,
+        string? bodyFont = null,
+        int? spacingUnitPx = null,
         CancellationToken cancellationToken = default);
 }

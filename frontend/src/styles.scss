@@ -32,8 +32,20 @@ body {
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
 
+  // The `font` shorthand above is a build-time literal (e.g. "400 .875rem / 1.25rem Roboto") —
+  // it does NOT reference --font-body, so TenantThemeService's runtime override of that variable
+  // has no effect unless font-family is set again, after the shorthand, so only the family
+  // sub-property is replaced (weight/size/line-height stay as Material generated them).
+  font-family: var(--font-body);
+
   // Reset the user agent margin.
   margin: 0;
   height: 100%;
+}
+
+// Plain (non-Material) headings aren't driven by any Material system token — they just inherit
+// body's font-family above unless overridden here.
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
 }
 /* You can add global styles to this file, and also import other style files */

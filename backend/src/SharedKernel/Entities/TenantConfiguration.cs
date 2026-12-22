@@ -15,5 +15,10 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         // Npgsql maps List<string> to a native Postgres text[] column by convention.
         builder.Property(t => t.EnabledModules);
+
+        // EF Core's native JSON-column mapping (ToJson): backed by a real jsonb column, not a
+        // manually-serialized string. Keeps newer theme fields out of flat columns like
+        // PrimaryColor, so adding more later doesn't need another migration.
+        builder.OwnsOne(t => t.ThemeExtras, extras => extras.ToJson());
     }
 }

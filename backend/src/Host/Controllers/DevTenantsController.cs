@@ -28,6 +28,9 @@ public sealed class DevTenantsController(IDevTenantService devTenantService) : C
             request.PrimaryColor,
             request.SecondaryColor,
             request.EnabledModules,
+            request.HeadingFont,
+            request.BodyFont,
+            request.SpacingUnitPx,
             cancellationToken);
 
         return Created($"/api/dev/tenants/{tenant.Id}", new { tenant.Id, tenant.Slug });
@@ -39,4 +42,7 @@ public sealed record CreateTenantRequest(
     string Name,
     string? PrimaryColor,
     string? SecondaryColor,
-    string[]? EnabledModules);
+    string[]? EnabledModules,
+    string? HeadingFont = null,
+    string? BodyFont = null,
+    int? SpacingUnitPx = null);

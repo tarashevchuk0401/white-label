@@ -351,6 +351,34 @@ namespace WhiteLabel.Host.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
+
+            modelBuilder.Entity("WhiteLabel.SharedKernel.Entities.Tenant", b =>
+                {
+                    b.OwnsOne("WhiteLabel.SharedKernel.Entities.TenantThemeExtras", "ThemeExtras", b1 =>
+                        {
+                            b1.Property<Guid>("TenantId");
+
+                            b1.Property<string>("BodyFont");
+
+                            b1.Property<string>("HeadingFont");
+
+                            b1.Property<int?>("SpacingUnitPx");
+
+                            b1.HasKey("TenantId");
+
+                            b1.ToTable("Tenants");
+
+                            b1
+                                .ToJson("ThemeExtras")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TenantId");
+                        });
+
+                    b.Navigation("ThemeExtras")
+                        .IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }
