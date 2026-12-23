@@ -9,4 +9,5 @@
 - Create a free tier Azure account.
 - Connect github to ai. Trigger implementation from ticket.
 - Deploy an empty project.
-- Investigate how to allow ai to check and compare UI in browser.
+
+- [x] Investigate how to allow ai to check and compare UI in browser.

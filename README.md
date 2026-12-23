@@ -25,32 +25,74 @@ See [`CLAUDE.md`](./CLAUDE.md) for the full architecture writeup.
 | IaC | Bicep (Azure App Service, Static Web Apps, Postgres Flexible Server) |
 | CI/CD | GitHub Actions → Azure via OIDC |
 
-## Local development
+## Getting started
 
-Prerequisites: .NET 10 SDK, Node 24 (see `frontend/.node-version`), Docker.
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- Node 24 (see `frontend/.node-version` — `nvm use` picks it up automatically if you use nvm)
+- Docker Desktop (or any Docker engine + Compose v2)
+
+### Quickstart
 
 ```bash
-cp .env.example .env            # then edit POSTGRES_PASSWORD / JWT_SECRET if you want
-docker compose up -d            # API + Postgres
-cd frontend && npm install && npm start   # Angular dev server at http://localhost:4200
+cp .env.example .env                        # then edit POSTGRES_PASSWORD / JWT_SECRET if you want
+docker compose up -d                        # API + Postgres + pgAdmin
+cd frontend && npm install && npm start     # Angular dev server at http://localhost:4200
 ```
+
+`docker compose up -d` builds and starts three containers:
+
+| Service | URL | Notes |
+|---|---|---|
+| `api` | http://localhost:5080 | ASP.NET Core API; auto-applies EF Core migrations on startup in dev |
+| `postgres` | `localhost:5433` | Mapped to a non-default host port so it won't clash with a local Postgres install |
+| `pgadmin` | http://localhost:5050 | Log in with `PGADMIN_DEFAULT_EMAIL`/`PGADMIN_DEFAULT_PASSWORD` from `.env`, then register a server pointing at host `postgres`, port `5432`, using the `POSTGRES_*` credentials |
+
+`docker-compose.override.yml` is picked up automatically (no flag needed) and gives the `api`
+container hot reload: it runs `dotnet watch run` and bind-mounts `backend/`, so saving a backend
+file takes effect without rebuilding the image. Delete that file, or pass
+`-f docker-compose.yml` explicitly, to get the production-like built-once container instead.
 
 The Angular dev server proxies `/api` to the API container (`proxy.conf.json`), and the API's
 `TenantResolutionMiddleware` resolves a tenant from the `X-Tenant-Id` header in development (real
 subdomains don't exist against `localhost`) — see `frontend/src/environments/environment.development.ts`.
 
-Seed a tenant through the dev-only endpoint (never shipped outside `IsDevelopment()`):
+### Seed a tenant and try it out end-to-end
+
+The API has no sign-up flow for *tenants* (only for users within one), so create one through the
+dev-only endpoint first — it's never reachable outside `IsDevelopment()`:
 
 ```bash
 curl -X POST http://localhost:5080/api/dev/tenants \
   -H 'Content-Type: application/json' \
-  -d '{"slug": "demo", "name": "Demo Co", "primaryColor": "#3f51b5"}'
+  -d '{
+        "slug": "demo",
+        "name": "Demo Co",
+        "primaryColor": "#3f51b5",
+        "enabledModules": ["Menu", "About us", "Contact", "Info"]
+      }'
 ```
 
-This matches the default `devTenantHeader: 'demo'` in `environment.development.ts`.
+Then point the frontend at it: set `devTenantHeader` in
+`frontend/src/environments/environment.development.ts` to the slug you just used (`'demo'` above)
+— restart `npm start` if it was already running. Open http://localhost:4200 and you should land on
+the tenant's Menu page, themed with the color you picked.
 
-Browse and try out the API from `http://localhost:5080/swagger` (dev-only, same gate as the
-endpoint above) — lists every endpoint with its schema and lets you execute real requests,
+To see the **admin** side (`/configuration` — theme, menu, etc.), register an account through the
+UI (top-right *Register*, or `/register` directly), then promote it to Admin — there's no
+product-level way to do this yet, so it's a direct SQL update against the dev database:
+
+```bash
+docker exec white-label-postgres-1 psql -U whitelabel -d whitelabel \
+  -c "UPDATE \"Users\" SET \"Role\" = 'admin' WHERE \"Email\" = 'you@example.com'"
+```
+
+Log out and back in (or just refresh — the role is re-read from the access token on next login) and
+the *Configuration* link appears in the toolbar.
+
+Browse and try out the API directly from `http://localhost:5080/swagger` (dev-only, same gate as
+the endpoint above) — lists every endpoint with its schema and lets you execute real requests,
 including authenticated ones via its "Authorize" field.
 
 ### Backend only
