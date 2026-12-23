@@ -1,0 +1,12 @@
+form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit, 8px) * 2);
+}
+
+mat-dialog-content{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-around;
+    gap: calc(var(--space-unit, 8px));
+}

@@ -11,6 +11,8 @@ import { map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { TenantConfigService } from '../../core/tenant/tenant-config.service';
 import { ModuleEnabledDirective } from '../../core/tenant/module-enabled.directive';
+import { NotificationService } from '../../shared/notification.service';
+import { extractErrorMessage } from '../../shared/extract-error-message';
 
 interface NavEntry {
   readonly moduleName: string;
@@ -52,6 +54,7 @@ export class AppToolbar {
   protected readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly breakpointObserver = inject(BreakpointObserver);
+  private readonly notification = inject(NotificationService);
 
   protected readonly navEntries = NAV_ENTRIES;
 
@@ -75,8 +78,14 @@ export class AppToolbar {
   }
 
   protected async logout(): Promise<void> {
-    await this.authService.logout();
-    this.closeDrawer();
-    await this.router.navigateByUrl('/login');
+    try {
+      await this.authService.logout();
+      this.notification.success('Logged out successfully');
+    } catch (err) {
+      this.notification.error(extractErrorMessage(err));
+    } finally {
+      this.closeDrawer();
+      await this.router.navigateByUrl('/login');
+    }
   }
 }

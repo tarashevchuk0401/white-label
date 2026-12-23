@@ -10,3 +10,10 @@
 .page-shell.wide {
   max-width: 1400px;
 }
+
+@media (max-width: 599px) {
+  .page-shell,
+  .page-shell.wide {
+    padding: var(--space-unit, 8px);
+  }
+}

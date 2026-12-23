@@ -6,19 +6,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AuthService } from '../auth.service';
 import { PageShell } from '../../../shared/ui/page-shell/page-shell';
-import { ErrorMessage } from '../../../shared/ui/error-message/error-message';
+import { NotificationService } from '../../../shared/notification.service';
+import { extractErrorMessage } from '../../../shared/extract-error-message';
 
 @Component({
   selector: 'app-login-page',
-  imports: [
-    FormField,
-    RouterLink,
-    MatButtonModule,
-    MatFormFieldModule,
-    MatInputModule,
-    PageShell,
-    ErrorMessage,
-  ],
+  imports: [FormField, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, PageShell],
   templateUrl: './login-page.html',
   styleUrl: './login-page.scss',
 })
@@ -32,20 +25,20 @@ export class LoginPage {
   });
 
   protected readonly submitting = signal(false);
-  protected readonly serverError = signal<string | null>(null);
 
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly notification = inject(NotificationService);
 
   protected onSubmit(): void {
     submit(this.loginForm, async () => {
       this.submitting.set(true);
-      this.serverError.set(null);
       try {
         await this.authService.login(this.model().email, this.model().password);
+        this.notification.success('Logged in successfully');
         await this.router.navigateByUrl('/');
-      } catch {
-        this.serverError.set('Invalid email or password.');
+      } catch (err) {
+        this.notification.error(extractErrorMessage(err));
       } finally {
         this.submitting.set(false);
       }

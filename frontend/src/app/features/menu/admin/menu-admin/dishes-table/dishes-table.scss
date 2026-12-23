@@ -1,0 +1,15 @@
+.table-scroll {
+  overflow-x: auto;
+  margin-top: var(--space-unit, 8px);
+}
+
+table {
+  width: 100%;
+}
+
+.thumbnail {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}

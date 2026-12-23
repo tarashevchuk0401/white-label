@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ModuleEnabledDirective } from '../../core/tenant/module-enabled.directive';
 import { ThemeSettingsPage } from '../theme-settings-page/theme-settings-page';
-import { MenuAdmin } from '../../core/menu/menu-admin/menu-admin';
+import { MenuAdmin } from '../../features/menu/admin/menu-admin/menu-admin';
 import { AboutUsTab } from './about-us-tab/about-us-tab';
 import { InfoTab } from './info-tab/info-tab';
 import { PageShell } from '../../shared/ui/page-shell/page-shell';

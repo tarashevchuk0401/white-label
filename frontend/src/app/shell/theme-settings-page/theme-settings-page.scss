@@ -11,6 +11,8 @@
 textarea {
   display: block;
   font-family: monospace;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .actions {

@@ -6,6 +6,7 @@ import { AppToolbar } from './app-toolbar';
 import { AuthService } from '../../core/auth/auth.service';
 import { TenantConfigService } from '../../core/tenant/tenant-config.service';
 import { TenantConfig } from '../../core/tenant/tenant-config.model';
+import { NotificationService } from '../../shared/notification.service';
 
 describe('AppToolbar', () => {
   const baseConfig: TenantConfig = {
@@ -34,6 +35,8 @@ describe('AppToolbar', () => {
       logout = () => Promise.resolve(),
     } = options;
 
+    const notification = { success: vi.fn(), error: vi.fn() };
+
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -42,8 +45,11 @@ describe('AppToolbar', () => {
           useValue: { isAuthenticated: () => isAuthenticated, isAdmin: () => isAdmin, logout },
         },
         { provide: BreakpointObserver, useValue: { observe: () => of({ matches: isMobile }) } },
+        { provide: NotificationService, useValue: notification },
       ],
     });
+
+    return notification;
   }
 
   function createFixture(config: Partial<TenantConfig> = {}) {
@@ -113,9 +119,9 @@ describe('AppToolbar', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="configuration-link"]')).toBeTruthy();
   });
 
-  it('logs out and navigates to /login when Logout is activated', async () => {
+  it('logs out, shows a success notification, and navigates to /login when Logout is activated', async () => {
     let loggedOut = false;
-    configure({
+    const notification = configure({
       isAuthenticated: true,
       logout: async () => {
         loggedOut = true;
@@ -129,6 +135,26 @@ describe('AppToolbar', () => {
     await fixture.whenStable();
 
     expect(loggedOut).toBe(true);
+    expect(notification.success).toHaveBeenCalledWith('Logged out successfully');
+    expect(navigateSpy).toHaveBeenCalledWith('/login');
+  });
+
+  it('still navigates to /login and shows an error notification when logout fails', async () => {
+    const notification = configure({
+      isAuthenticated: true,
+      logout: async () => {
+        throw new Error('server error');
+      },
+    });
+    const fixture = createFixture();
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    fixture.nativeElement.querySelector('[data-testid="logout-button"]').click();
+    await fixture.whenStable();
+
+    expect(notification.error).toHaveBeenCalledWith('Something went wrong. Please try again.');
+    expect(notification.success).not.toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalledWith('/login');
   });
 

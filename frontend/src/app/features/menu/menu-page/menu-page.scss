@@ -1,0 +1,129 @@
+.menu-layout {
+  display: flex;
+  gap: calc(var(--space-unit, 8px) * 3);
+  align-items: flex-start;
+}
+
+.category-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-unit, 8px);
+  flex: 0 0 180px;
+}
+
+.category-list .active {
+  font-weight: bold;
+}
+
+.dish-section {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.category-heading {
+  text-align: center;
+  margin: 0 0 calc(var(--space-unit, 8px) * 3);
+}
+
+.dish-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit, 8px) * 2);
+}
+
+.dish-card {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: calc(var(--space-unit, 8px) * 2);
+  padding: calc(var(--space-unit, 8px) * 2);
+}
+
+.dish-card.unavailable {
+  opacity: 0.6;
+}
+
+.dish-info {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit, 8px) / 2);
+  min-width: 0;
+}
+
+.dish-name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.dish-description {
+  margin: 0;
+}
+
+.dish-price {
+  margin: 0;
+  // Reuses the tenant's primary color token rather than a hardcoded brand color, so this stays
+  // consistent with every other Material element picking up TenantThemeService's runtime override.
+  color: var(--mat-sys-primary);
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.unavailable-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: var(--mat-sys-error, #b00020);
+  color: var(--mat-sys-on-error, #fff);
+  font-size: 0.75rem;
+}
+
+.dish-media {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--space-unit, 8px) / 2);
+  flex-shrink: 0;
+}
+
+.dish-image {
+  width: 160px;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.dish-weight {
+  font-size: 0.85rem;
+  color: var(--mat-sys-on-surface-variant, #666);
+}
+
+@media (max-width: 599px) {
+  .menu-layout {
+    flex-direction: column;
+  }
+
+  .category-list {
+    flex: 1 1 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .dish-card {
+    flex-direction: column;
+  }
+
+  .dish-media {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .dish-image {
+    width: 100%;
+    height: auto;
+    max-height: 200px;
+  }
+}

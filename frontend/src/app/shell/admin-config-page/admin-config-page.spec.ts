@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { AdminConfigPage } from './admin-config-page';
 import { TenantConfigService } from '../../core/tenant/tenant-config.service';
 import { TenantConfig } from '../../core/tenant/tenant-config.model';
-import { MenuService } from '../../core/menu/menu.service';
+import { MenuService } from '../../features/menu/menu.service';
 
 describe('AdminConfigPage', () => {
   const baseConfig: TenantConfig = {

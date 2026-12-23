@@ -21,7 +21,7 @@ export const routes: Routes = [
   },
   {
     path: 'menu',
-    loadComponent: () => import('./core/menu/menu-page/menu-page').then((m) => m.MenuPage),
+    loadComponent: () => import('./features/menu/menu-page/menu-page').then((m) => m.MenuPage),
     canMatch: [featureEnabledGuard('Menu')],
   },
   {

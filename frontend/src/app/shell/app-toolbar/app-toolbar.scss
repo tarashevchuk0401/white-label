@@ -23,9 +23,27 @@
   gap: var(--space-unit, 8px);
 }
 
+.branding {
+  display: inline-flex;
+  min-width: 0;
+}
+
 .tenant-logo {
   height: 32px;
   width: auto;
+}
+
+.tenant-name {
+  display: inline-block;
+  min-width: 0;
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  @media (max-width: 599px) {
+    max-width: 140px;
+  }
 }
 
 .desktop-nav,
@@ -40,5 +58,5 @@
 }
 
 .page-content {
-  padding: var(--space-unit, 8px);
+  padding: 8px;
 }
