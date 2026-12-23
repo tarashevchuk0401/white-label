@@ -21,8 +21,11 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+  // Menu enabled by default: with Menu now the app's default/fallback landing page (see
+  // openspec/changes/add-menu-frontend), a tenant without it has nowhere meaningful to land post-
+  // login, which every other test in this suite relies on implicitly via authenticatedPage.
   tenant: async ({ request }, use) => {
-    const tenant = await createTenant(request);
+    const tenant = await createTenant(request, { enabledModules: ['Menu'] });
     await use(tenant);
   },
 

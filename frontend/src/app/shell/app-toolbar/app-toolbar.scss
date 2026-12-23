@@ -1,0 +1,44 @@
+.shell-container {
+  min-height: 100vh;
+}
+
+.shell-drawer {
+  width: 240px;
+  padding: var(--space-unit, 8px);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit, 8px) * 2);
+}
+
+.drawer-nav,
+.drawer-auth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-unit, 8px);
+}
+
+.app-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-unit, 8px);
+}
+
+.tenant-logo {
+  height: 32px;
+  width: auto;
+}
+
+.desktop-nav,
+.desktop-auth {
+  display: flex;
+  align-items: center;
+  gap: var(--space-unit, 8px);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.page-content {
+  padding: var(--space-unit, 8px);
+}

@@ -1,0 +1,83 @@
+<ng-template #brandingTpl>
+  @if (tenantConfig.config()?.logoUrl; as logoUrl) {
+    <img [src]="logoUrl" [alt]="tenantConfig.config()?.name" class="tenant-logo" data-testid="toolbar-logo" />
+  } @else {
+    <span class="tenant-name" data-testid="toolbar-tenant-name">{{ tenantConfig.config()?.name }}</span>
+  }
+</ng-template>
+
+<ng-template #navButtonsTpl>
+  @for (entry of navEntries; track entry.moduleName) {
+    <a
+      *appModuleEnabled="entry.moduleName"
+      mat-button
+      [routerLink]="entry.route"
+      (click)="closeDrawer()"
+      [attr.data-testid]="'toolbar-nav-' + entry.moduleName"
+      >{{ entry.label }}</a
+    >
+  }
+</ng-template>
+
+<ng-template #authActionsTpl>
+  @if (!authService.isAuthenticated()) {
+    <a mat-button routerLink="/login" (click)="closeDrawer()" data-testid="toolbar-login-link">Login</a>
+    <a mat-button routerLink="/register" (click)="closeDrawer()" data-testid="toolbar-register-link"
+      >Register</a
+    >
+  } @else {
+    @if (authService.isAdmin()) {
+      <a
+        mat-button
+        routerLink="/theme-settings"
+        (click)="closeDrawer()"
+        data-testid="theme-settings-link"
+        >Theme Settings</a
+      >
+    }
+    <button mat-button data-testid="logout-button" (click)="logout()">Logout</button>
+  }
+</ng-template>
+
+<mat-sidenav-container class="shell-container">
+  <mat-sidenav
+    mode="over"
+    [opened]="isMobile() && drawerOpened()"
+    (openedChange)="onDrawerOpenedChange($event)"
+    class="shell-drawer"
+    data-testid="toolbar-drawer"
+  >
+    @if (isMobile()) {
+      <div class="drawer-branding"><ng-container *ngTemplateOutlet="brandingTpl" /></div>
+      <nav class="drawer-nav"><ng-container *ngTemplateOutlet="navButtonsTpl" /></nav>
+      <div class="drawer-auth"><ng-container *ngTemplateOutlet="authActionsTpl" /></div>
+    }
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar color="primary" class="app-bar">
+      @if (isMobile()) {
+        <button
+          mat-icon-button
+          (click)="toggleDrawer()"
+          aria-label="Toggle navigation"
+          data-testid="toolbar-menu-toggle"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+
+      <span class="branding"><ng-container *ngTemplateOutlet="brandingTpl" /></span>
+
+      @if (!isMobile()) {
+        <nav class="desktop-nav"><ng-container *ngTemplateOutlet="navButtonsTpl" /></nav>
+        <span class="spacer"></span>
+        <nav class="desktop-auth"><ng-container *ngTemplateOutlet="authActionsTpl" /></nav>
+      }
+    </mat-toolbar>
+
+    <main class="page-content">
+      <ng-content />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

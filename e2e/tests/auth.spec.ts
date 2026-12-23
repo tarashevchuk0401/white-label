@@ -1,9 +1,9 @@
 import { test, expect } from '../fixtures/test-fixtures';
 import { LoginPage } from '../pages/login-page';
-import { HomePage } from '../pages/home-page';
+import { Toolbar } from '../pages/toolbar';
 
 test.describe('authentication', () => {
-  test('a registered user can log in through the UI and reach the home page', async ({
+  test('a registered user can log in through the UI and reach the menu page', async ({
     page,
     tenant,
     credentials,
@@ -17,33 +17,36 @@ test.describe('authentication', () => {
     await loginPage.goto();
     await loginPage.login(credentials.email, credentials.password);
 
-    const homePage = new HomePage(page);
-    await expect(homePage.heading).toBeVisible();
-    await expect(homePage.heading).toContainText(tenant.slug);
+    await expect(page).toHaveURL(/\/menu$/);
+    const toolbar = new Toolbar(page);
+    await expect(toolbar.logoutButton).toBeVisible();
   });
 
-  test('an already-authenticated session survives a page reload', async ({
-    authenticatedPage,
-  }) => {
-    const homePage = new HomePage(authenticatedPage);
-    await expect(homePage.heading).toBeVisible();
+  test('an already-authenticated session survives a page reload', async ({ authenticatedPage }) => {
+    const toolbar = new Toolbar(authenticatedPage);
+    await expect(toolbar.logoutButton).toBeVisible();
 
     await authenticatedPage.reload();
 
     // Exercises the silent-refresh-on-bootstrap behavior (auth-session-init.ts): without it, a
-    // reload would drop back to the login page even though the refresh-token cookie is still valid.
-    await expect(homePage.heading).toBeVisible();
+    // reload would drop back to showing Login/Register even though the refresh-token cookie is
+    // still valid.
+    await expect(toolbar.logoutButton).toBeVisible();
   });
 
-  test('logging out returns to the login page and blocks the home route', async ({
+  test('logging out navigates to the login page; the menu page stays reachable afterward', async ({
     authenticatedPage,
   }) => {
-    const homePage = new HomePage(authenticatedPage);
-    await homePage.logoutButton.click();
+    const toolbar = new Toolbar(authenticatedPage);
+    await toolbar.logoutButton.click();
 
     await expect(authenticatedPage).toHaveURL(/\/login$/);
 
+    // Unlike the old authGuard-protected home route, '/' is now public (it's just the menu page) —
+    // logging out does not block it.
     await authenticatedPage.goto('/');
-    await expect(authenticatedPage).toHaveURL(/\/login$/);
+    await expect(authenticatedPage).toHaveURL(/\/menu$/);
+    await expect(toolbar.loginLink).toBeVisible();
+    await expect(toolbar.logoutButton).toHaveCount(0);
   });
 });

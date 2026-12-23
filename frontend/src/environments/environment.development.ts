@@ -5,5 +5,5 @@ export const environment = {
   // Matches the backend's TenantResolutionMiddleware dev fallback (X-Tenant-Id header), since
   // real subdomains don't exist against localhost. Change this to the slug of whatever tenant
   // you seeded locally.
-  devTenantHeader: 'demo' as string | null,
+  devTenantHeader: 'swagger-check' as string | null,
 };

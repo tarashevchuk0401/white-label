@@ -6,3 +6,7 @@
   flex-direction: column;
   gap: calc(var(--space-unit, 8px) * 2);
 }
+
+.page-shell.wide {
+  max-width: 1400px;
+}

@@ -1,0 +1,54 @@
+<app-page-shell [wide]="true">
+  <div class="menu-layout">
+    <nav class="category-list">
+      <button
+        mat-button
+        [class.active]="selectedCategoryId() === null"
+        (click)="selectCategory(null)"
+        data-testid="menu-category-all"
+      >
+        All
+      </button>
+      @for (category of menuService.categories.value(); track category.id) {
+        <button
+          mat-button
+          [class.active]="selectedCategoryId() === category.id"
+          (click)="selectCategory(category.id)"
+          [attr.data-testid]="'menu-category-' + category.id"
+        >
+          {{ category.name }}
+        </button>
+      }
+    </nav>
+
+    <section class="dish-section">
+      <h1 class="category-heading" data-testid="menu-category-heading">{{ selectedCategoryName() }}</h1>
+
+      <div class="dish-list">
+        @for (dish of filteredDishes(); track dish.id) {
+          <mat-card
+            class="dish-card"
+            [class.unavailable]="!dish.isAvailable"
+            [attr.data-testid]="'menu-dish-' + dish.id"
+          >
+            <div class="dish-info">
+              <h2 class="dish-name">{{ dish.name }}</h2>
+              @if (dish.description) {
+                <p class="dish-description">{{ dish.description }}</p>
+              }
+              <p class="dish-price">{{ dish.price | currency }}</p>
+              @if (!dish.isAvailable) {
+                <span class="unavailable-badge" data-testid="dish-unavailable-badge">Unavailable</span>
+              }
+            </div>
+
+            <div class="dish-media">
+              <img [src]="dish.imageUrl" [alt]="dish.name" class="dish-image" />
+              <span class="dish-weight">{{ dish.weightGrams }} g</span>
+            </div>
+          </mat-card>
+        }
+      </div>
+    </section>
+  </div>
+</app-page-shell>
