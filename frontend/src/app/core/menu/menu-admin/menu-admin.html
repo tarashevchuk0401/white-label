@@ -1,0 +1,12 @@
+<mat-button-toggle-group [value]="activeSection()" (change)="selectSection($event.value)">
+  <mat-button-toggle value="categories" data-testid="menu-admin-section-categories">
+    Categories
+  </mat-button-toggle>
+  <mat-button-toggle value="dishes" data-testid="menu-admin-section-dishes">Dishes</mat-button-toggle>
+</mat-button-toggle-group>
+
+@if (activeSection() === 'categories') {
+  <app-categories-table data-testid="menu-admin-categories" />
+} @else {
+  <app-dishes-table data-testid="menu-admin-dishes" />
+}

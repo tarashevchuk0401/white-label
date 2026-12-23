@@ -29,10 +29,10 @@
     @if (authService.isAdmin()) {
       <a
         mat-button
-        routerLink="/theme-settings"
+        routerLink="/configuration"
         (click)="closeDrawer()"
-        data-testid="theme-settings-link"
-        >Theme Settings</a
+        data-testid="configuration-link"
+        >Configuration</a
       >
     }
     <button mat-button data-testid="logout-button" (click)="logout()">Logout</button>

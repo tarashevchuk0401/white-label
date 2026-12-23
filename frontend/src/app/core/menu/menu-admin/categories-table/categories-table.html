@@ -1,0 +1,40 @@
+<button mat-flat-button data-testid="category-add-button" (click)="openCreateDialog()">
+  + Category
+</button>
+
+<table mat-table [dataSource]="menuService.categories.value()">
+  <ng-container matColumnDef="name">
+    <th mat-header-cell *matHeaderCellDef>Name</th>
+    <td mat-cell *matCellDef="let category" [attr.data-testid]="'category-row-name-' + category.id">
+      {{ category.name }}
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="dishCount">
+    <th mat-header-cell *matHeaderCellDef>Dishes</th>
+    <td mat-cell *matCellDef="let category">{{ dishCountFor(category.id) }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="actions">
+    <th mat-header-cell *matHeaderCellDef></th>
+    <td mat-cell *matCellDef="let category">
+      <button
+        mat-icon-button
+        [attr.data-testid]="'category-edit-' + category.id"
+        (click)="openEditDialog(category)"
+      >
+        <mat-icon>edit</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        [attr.data-testid]="'category-delete-' + category.id"
+        (click)="confirmDelete(category)"
+      >
+        <mat-icon>delete</mat-icon>
+      </button>
+    </td>
+  </ng-container>
+
+  <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+  <tr mat-row *matRowDef="let row; columns: displayedColumns" [attr.data-testid]="'category-row-' + row.id"></tr>
+</table>

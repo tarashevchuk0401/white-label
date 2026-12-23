@@ -1,0 +1,19 @@
+<app-page-shell [wide]="true">
+  <mat-tab-group>
+    <mat-tab label="Theme" data-testid="admin-config-tab-theme">
+      <app-theme-settings-page />
+    </mat-tab>
+
+    <mat-tab *appModuleEnabled="'Menu'" label="Menu" data-testid="admin-config-tab-menu">
+      <app-menu-admin />
+    </mat-tab>
+
+    <mat-tab *appModuleEnabled="'About us'" label="About us" data-testid="admin-config-tab-about-us">
+      <app-about-us-tab />
+    </mat-tab>
+
+    <mat-tab *appModuleEnabled="'Info'" label="Info" data-testid="admin-config-tab-info">
+      <app-info-tab />
+    </mat-tab>
+  </mat-tab-group>
+</app-page-shell>

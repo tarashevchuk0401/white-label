@@ -1,0 +1,68 @@
+<h2 mat-dialog-title>{{ isEditMode ? 'Edit dish' : 'New dish' }}</h2>
+
+<form (submit)="onSubmit(); $event.preventDefault()">
+  <mat-dialog-content>
+    <mat-form-field>
+      <mat-label>Category</mat-label>
+      <mat-select data-testid="dish-dialog-category" [formField]="dishForm.menuCategoryId">
+        @for (category of data.categories; track category.id) {
+          <mat-option [value]="category.id">{{ category.name }}</mat-option>
+        }
+      </mat-select>
+      @if (dishForm.menuCategoryId().touched() && dishForm.menuCategoryId().errors().length) {
+        <mat-error>{{ dishForm.menuCategoryId().errors()[0].message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Name</mat-label>
+      <input matInput data-testid="dish-dialog-name" [formField]="dishForm.name" />
+      @if (dishForm.name().touched() && dishForm.name().errors().length) {
+        <mat-error>{{ dishForm.name().errors()[0].message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Description</mat-label>
+      <textarea matInput data-testid="dish-dialog-description" [formField]="dishForm.description"></textarea>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Price</mat-label>
+      <input matInput type="number" data-testid="dish-dialog-price" [formField]="dishForm.price" />
+      @if (dishForm.price().touched() && dishForm.price().errors().length) {
+        <mat-error>{{ dishForm.price().errors()[0].message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Weight (grams)</mat-label>
+      <input matInput type="number" data-testid="dish-dialog-weight" [formField]="dishForm.weightGrams" />
+      @if (dishForm.weightGrams().touched() && dishForm.weightGrams().errors().length) {
+        <mat-error>{{ dishForm.weightGrams().errors()[0].message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Image URL</mat-label>
+      <input matInput data-testid="dish-dialog-image-url" [formField]="dishForm.imageUrl" />
+    </mat-form-field>
+
+    <mat-checkbox
+      data-testid="dish-dialog-available"
+      [checked]="model().isAvailable"
+      (change)="toggleAvailable($event.checked)"
+    >
+      Available
+    </mat-checkbox>
+  </mat-dialog-content>
+
+  <mat-dialog-actions>
+    <button mat-stroked-button type="button" data-testid="dish-dialog-cancel" (click)="onCancel()">
+      Cancel
+    </button>
+    <button mat-flat-button type="submit" data-testid="dish-dialog-submit" [disabled]="dishForm().invalid()">
+      Save
+    </button>
+  </mat-dialog-actions>
+</form>

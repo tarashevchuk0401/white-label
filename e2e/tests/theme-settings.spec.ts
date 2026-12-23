@@ -1,21 +1,21 @@
 import { test, expect } from '../fixtures/test-fixtures';
 import { Toolbar } from '../pages/toolbar';
 
-test.describe('theme settings access', () => {
+test.describe('configuration page access', () => {
   // The seeded-tenant + registered-user flow only ever yields a Member (see AuthService.RegisterAsync)
   // — there is no product-level way yet to grant Admin (see design.md), so every e2e-created user
   // exercises the non-Admin path.
 
-  test('a non-Admin user does not see a link to the theme-settings page', async ({
+  test('a non-Admin user does not see a link to the configuration page', async ({
     authenticatedPage,
   }) => {
     const toolbar = new Toolbar(authenticatedPage);
     await expect(toolbar.logoutButton).toBeVisible();
 
-    await expect(toolbar.themeSettingsLink).toHaveCount(0);
+    await expect(toolbar.configurationLink).toHaveCount(0);
   });
 
-  test('a non-Admin user navigating directly to /theme-settings is redirected away', async ({
+  test('a non-Admin user navigating directly to /configuration is redirected away', async ({
     authenticatedPage,
   }) => {
     // Wait for the fixture's own navigation (and the silent-refresh app initializer it triggers)
@@ -25,7 +25,7 @@ test.describe('theme settings access', () => {
     // guard this test is actually about.
     await expect(new Toolbar(authenticatedPage).logoutButton).toBeVisible();
 
-    await authenticatedPage.goto('/theme-settings');
+    await authenticatedPage.goto('/configuration');
 
     // adminGuard redirects to '/', which itself now redirects on to the menu page.
     await expect(authenticatedPage).toHaveURL(/\/menu$/);

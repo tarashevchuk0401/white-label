@@ -11,7 +11,7 @@ export class Toolbar {
   readonly loginLink: Locator;
   readonly registerLink: Locator;
   readonly logoutButton: Locator;
-  readonly themeSettingsLink: Locator;
+  readonly configurationLink: Locator;
   readonly menuToggle: Locator;
   readonly drawer: Locator;
 
@@ -25,7 +25,7 @@ export class Toolbar {
     this.loginLink = page.getByTestId('toolbar-login-link');
     this.registerLink = page.getByTestId('toolbar-register-link');
     this.logoutButton = page.getByTestId('logout-button');
-    this.themeSettingsLink = page.getByTestId('theme-settings-link');
+    this.configurationLink = page.getByTestId('configuration-link');
     this.menuToggle = page.getByTestId('toolbar-menu-toggle');
     this.drawer = page.getByTestId('toolbar-drawer');
   }

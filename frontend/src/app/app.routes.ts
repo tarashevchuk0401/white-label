@@ -14,11 +14,9 @@ export const routes: Routes = [
       import('./core/auth/register-page/register-page').then((m) => m.RegisterPage),
   },
   {
-    path: 'theme-settings',
+    path: 'configuration',
     loadComponent: () =>
-      import('./shell/theme-settings-page/theme-settings-page').then(
-        (m) => m.ThemeSettingsPage,
-      ),
+      import('./shell/admin-config-page/admin-config-page').then((m) => m.AdminConfigPage),
     canActivate: [authGuard, adminGuard],
   },
   {

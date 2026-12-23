@@ -102,15 +102,15 @@ describe('AppToolbar', () => {
     expect(el.querySelector('[data-testid="toolbar-register-link"]')).toBeNull();
   });
 
-  it('shows the Theme Settings link only for a signed-in admin', () => {
+  it('shows the Configuration link only for a signed-in admin', () => {
     configure({ isAuthenticated: true, isAdmin: false });
     let fixture = createFixture();
-    expect(fixture.nativeElement.querySelector('[data-testid="theme-settings-link"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="configuration-link"]')).toBeNull();
 
     TestBed.resetTestingModule();
     configure({ isAuthenticated: true, isAdmin: true });
     fixture = createFixture();
-    expect(fixture.nativeElement.querySelector('[data-testid="theme-settings-link"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('[data-testid="configuration-link"]')).toBeTruthy();
   });
 
   it('logs out and navigates to /login when Logout is activated', async () => {

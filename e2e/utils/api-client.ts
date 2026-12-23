@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { APIRequestContext } from '@playwright/test';
 
 export const API_BASE_URL = process.env.E2E_API_URL ?? 'http://localhost:5080';
@@ -43,6 +44,19 @@ export async function registerUser(
   if (!response.ok()) {
     throw new Error(`Failed to register user: ${response.status()} ${await response.text()}`);
   }
+}
+
+/**
+ * Promotes an already-registered user to Admin directly in Postgres — there is no product-level
+ * way to grant Admin yet (see backend design.md), so e2e admin-dependent coverage goes straight to
+ * the DB, the same way this was done manually throughout development. Requires the local dev stack
+ * (`docker compose up -d`) with its default container name; `POSTGRES_CONTAINER` overrides it.
+ */
+export function promoteToAdmin(email: string): void {
+  const container = process.env.POSTGRES_CONTAINER ?? 'white-label-postgres-1';
+  execSync(
+    `docker exec ${container} psql -U whitelabel -d whitelabel -c "UPDATE \\"Users\\" SET \\"Role\\" = 'admin' WHERE \\"Email\\" = '${email}'"`,
+  );
 }
 
 /**

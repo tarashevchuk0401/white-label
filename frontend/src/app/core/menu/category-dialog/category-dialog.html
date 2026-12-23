@@ -1,0 +1,27 @@
+<h2 mat-dialog-title>{{ isEditMode ? 'Edit category' : 'New category' }}</h2>
+
+<form (submit)="onSubmit(); $event.preventDefault()">
+  <mat-dialog-content>
+    <mat-form-field>
+      <mat-label>Name</mat-label>
+      <input matInput data-testid="category-dialog-name" [formField]="categoryForm.name" />
+      @if (categoryForm.name().touched() && categoryForm.name().errors().length) {
+        <mat-error>{{ categoryForm.name().errors()[0].message }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions>
+    <button mat-stroked-button type="button" data-testid="category-dialog-cancel" (click)="onCancel()">
+      Cancel
+    </button>
+    <button
+      mat-flat-button
+      type="submit"
+      data-testid="category-dialog-submit"
+      [disabled]="categoryForm().invalid()"
+    >
+      Save
+    </button>
+  </mat-dialog-actions>
+</form>

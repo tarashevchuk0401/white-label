@@ -1,0 +1,10 @@
+<h2 mat-dialog-title>{{ data.title }}</h2>
+<mat-dialog-content>{{ data.message }}</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-stroked-button type="button" data-testid="confirm-dialog-cancel" (click)="cancel()">
+    Cancel
+  </button>
+  <button mat-flat-button type="button" data-testid="confirm-dialog-confirm" (click)="confirm()">
+    Delete
+  </button>
+</mat-dialog-actions>
