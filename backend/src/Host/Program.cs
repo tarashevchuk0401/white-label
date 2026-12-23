@@ -6,6 +6,7 @@ using WhiteLabel.Host.OpenApi;
 using WhiteLabel.Host.Persistence;
 using WhiteLabel.Host.Services;
 using WhiteLabel.Modules.Identity;
+using WhiteLabel.Modules.Menu;
 using WhiteLabel.SharedKernel.Modules;
 using WhiteLabel.SharedKernel.Multitenancy;
 
@@ -30,6 +31,8 @@ builder.Services.AddScoped<ITenantContext, CurrentTenantService>();
 builder.Services.AddScoped<ITenantRepository, EfTenantRepository>();
 builder.Services.AddScoped<IRefreshTokenStore, EfRefreshTokenStore>();
 builder.Services.AddScoped<IUserRepository, EfUserRepository>();
+builder.Services.AddScoped<IMenuCategoryRepository, EfMenuCategoryRepository>();
+builder.Services.AddScoped<IMenuDishRepository, EfMenuDishRepository>();
 builder.Services.AddScoped<IDevTenantService, DevTenantService>();
 
 var corsAllowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -44,7 +47,7 @@ builder.Services.AddCors(options =>
 
 // The single explicit list of modules — the only place in the app that enumerates them.
 // Adding a future module = add it here + one ProjectReference on this project.
-IWhiteLabelModule[] modules = [new IdentityModule()];
+IWhiteLabelModule[] modules = [new IdentityModule(), new MenuModule()];
 
 var mvcBuilder = builder.Services.AddControllers(options =>
 {

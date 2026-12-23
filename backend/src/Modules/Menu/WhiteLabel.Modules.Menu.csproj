@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\SharedKernel\WhiteLabel.SharedKernel.csproj" />
+    <!-- Only for RoleNames.Admin, the compile-time-constant mirror [Authorize(Roles = ...)]
+         needs (see backend/ARCHITECTURE.md's "Role enum and RoleNames constants" section). Does
+         not create a cycle: Identity never references Menu. -->
+    <ProjectReference Include="..\Identity\WhiteLabel.Modules.Identity.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

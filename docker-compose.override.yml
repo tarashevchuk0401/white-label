@@ -1,0 +1,27 @@
+# Auto-loaded by `docker compose up` alongside docker-compose.yml — no -f flag needed. Only
+# changes the api service for local development: builds the Dockerfile's `dev` stage (SDK image,
+# `dotnet watch run`) instead of the `runtime` stage, and bind-mounts backend/ so edits on the host
+# take effect without a rebuild. Delete this file (or run with `docker compose -f docker-compose.yml`)
+# to get the production-like, built-once behavior instead.
+services:
+  api:
+    build:
+      target: dev
+    volumes:
+      - ./backend:/src
+      # Shadow each project's bin/obj with a container-local volume instead of the host's: build
+      # artifacts aren't portable between the host OS and this Linux SDK image, and without this
+      # the bind mount above would overwrite the container's own bin/obj with incompatible ones.
+      # New module = two more lines here, same as the module's entry in WhiteLabel.slnx/Program.cs.
+      - /src/src/Host/bin
+      - /src/src/Host/obj
+      - /src/src/SharedKernel/bin
+      - /src/src/SharedKernel/obj
+      - /src/src/Modules/Identity/bin
+      - /src/src/Modules/Identity/obj
+      - /src/src/Modules/Menu/bin
+      - /src/src/Modules/Menu/obj
+    environment:
+      # dotnet watch's file-change detection can miss edits through some Docker Desktop bind-mount
+      # backends; polling is slightly heavier but always correct.
+      DOTNET_USE_POLLING_FILE_WATCHER: "true"

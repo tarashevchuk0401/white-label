@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WhiteLabel.Modules.Identity;
+using WhiteLabel.Modules.Menu;
 using WhiteLabel.SharedKernel.Entities;
 using WhiteLabel.SharedKernel.Multitenancy;
 
@@ -29,6 +30,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         // Same explicit module-assembly list as Program.cs's module array — intentional symmetry.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(Tenant).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdentityModule).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(MenuModule).Assembly);
 
         // Gives every ITenantScoped entity (ApplicationUser, RefreshToken, and any future
         // module's entities that inherit TenantEntity) a global query filter for free.
