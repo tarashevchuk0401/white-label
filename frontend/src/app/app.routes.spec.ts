@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
+import { authGuard } from './core/auth/auth.guard';
 import { TenantConfigService } from './core/tenant/tenant-config.service';
 import { TenantConfig } from './core/tenant/tenant-config.model';
 
@@ -53,5 +54,14 @@ describe('app.routes', () => {
     await RouterTestingHarness.create('/this-route-does-not-exist');
 
     expect(TestBed.inject(Router).url).toBe('/menu');
+  });
+
+  it.each(['profile', 'cart'])('%s route is lazy-loaded, authGuard-only, and has no canMatch', (path) => {
+    const route = routes.find((r) => r.path === path)!;
+
+    expect(route).toBeTruthy();
+    expect(route.loadComponent).toBeTruthy();
+    expect(route.canActivate).toEqual([authGuard]);
+    expect(route.canMatch).toBeUndefined();
   });
 });

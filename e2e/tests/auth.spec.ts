@@ -19,11 +19,13 @@ test.describe('authentication', () => {
 
     await expect(page).toHaveURL(/\/menu$/);
     const toolbar = new Toolbar(page);
+    await toolbar.openAccountMenu();
     await expect(toolbar.logoutButton).toBeVisible();
   });
 
   test('an already-authenticated session survives a page reload', async ({ authenticatedPage }) => {
     const toolbar = new Toolbar(authenticatedPage);
+    await toolbar.openAccountMenu();
     await expect(toolbar.logoutButton).toBeVisible();
 
     await authenticatedPage.reload();
@@ -31,6 +33,7 @@ test.describe('authentication', () => {
     // Exercises the silent-refresh-on-bootstrap behavior (auth-session-init.ts): without it, a
     // reload would drop back to showing Login/Register even though the refresh-token cookie is
     // still valid.
+    await toolbar.openAccountMenu();
     await expect(toolbar.logoutButton).toBeVisible();
   });
 
@@ -38,6 +41,7 @@ test.describe('authentication', () => {
     authenticatedPage,
   }) => {
     const toolbar = new Toolbar(authenticatedPage);
+    await toolbar.openAccountMenu();
     await toolbar.logoutButton.click();
 
     await expect(authenticatedPage).toHaveURL(/\/login$/);
@@ -46,6 +50,7 @@ test.describe('authentication', () => {
     // logging out does not block it.
     await authenticatedPage.goto('/');
     await expect(authenticatedPage).toHaveURL(/\/menu$/);
+    await toolbar.openAccountMenu();
     await expect(toolbar.loginLink).toBeVisible();
     await expect(toolbar.logoutButton).toHaveCount(0);
   });

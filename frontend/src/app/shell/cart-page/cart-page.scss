@@ -1,0 +1,55 @@
+.cart-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-unit, 8px);
+}
+
+// Wraps onto its own second line of controls rather than forcing a single row that could
+// overflow the viewport at narrow widths — see responsive-layout spec (no horizontal overflow
+// down to 320px).
+.cart-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-unit, 8px);
+  padding: var(--space-unit, 8px) 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.item-name {
+  flex: 1 1 100%;
+  font: var(--mat-sys-title-medium);
+}
+
+.item-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: 1 1 100%;
+  gap: calc(var(--space-unit, 8px) * 1.5);
+}
+
+.item-price {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.item-quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit, 8px) / 2);
+}
+
+.item-quantity-value {
+  min-width: 1.5em;
+  text-align: center;
+}
+
+.item-subtotal {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.cart-total {
+  margin-top: calc(var(--space-unit, 8px) * 2);
+  font-weight: 600;
+}

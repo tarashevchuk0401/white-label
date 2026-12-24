@@ -1,0 +1,39 @@
+@if (orderService.orders.value().length === 0) {
+  <p data-testid="order-history-empty">No orders yet.</p>
+} @else {
+  <div class="order-history-list">
+    @for (order of orderService.orders.value(); track order.id) {
+      <mat-card class="order-card" [attr.data-testid]="'order-' + order.id" appearance="outlined">
+        <mat-card-header>
+          <mat-card-title class="order-placed-at">{{ order.placedAt | date: 'medium' }}</mat-card-title>
+          <span
+            class="order-status"
+            [class.status-submitted]="order.status === 'Submitted'"
+            [class.status-in-progress]="order.status === 'InProgress'"
+            [class.status-completed]="order.status === 'Completed'"
+            [class.status-cancelled]="order.status === 'Cancelled'"
+            [attr.data-testid]="'order-status-' + order.id"
+          >
+            {{ order.status }}
+          </span>
+        </mat-card-header>
+
+        <mat-card-content>
+          <ul class="order-items">
+            @for (item of order.items; track item.menuDishId) {
+              <li class="order-item">
+                <span class="order-item-name">{{ item.menuDishName }}</span>
+                <span class="order-item-qty">× {{ item.quantity }}</span>
+                <span class="order-item-price">{{ item.unitPrice | currency }}</span>
+              </li>
+            }
+          </ul>
+
+          <p class="order-total" [attr.data-testid]="'order-total-' + order.id">
+            Total: {{ order.total | currency }}
+          </p>
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+}

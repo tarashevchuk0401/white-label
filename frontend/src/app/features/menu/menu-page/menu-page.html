@@ -39,6 +39,14 @@
               <p class="dish-price">{{ dish.price | currency }}</p>
               @if (!dish.isAvailable) {
                 <span class="unavailable-badge" data-testid="dish-unavailable-badge">Unavailable</span>
+              } @else if (authService.isAuthenticated()) {
+                <button
+                  mat-button
+                  [attr.data-testid]="'add-to-cart-' + dish.id"
+                  (click)="addToCart(dish.id)"
+                >
+                  Add to Cart
+                </button>
               }
             </div>
 

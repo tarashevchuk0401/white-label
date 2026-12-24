@@ -31,6 +31,7 @@ public sealed class IdentityModule : IWhiteLabelModule
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ITenantConfigService, TenantConfigService>();
+        services.AddScoped<IProfileService, ProfileService>();
 
         // The same hasher UserManager called internally — reused directly now that the generic
         // UserManager/SignInManager machinery around it is gone (see AuthService).

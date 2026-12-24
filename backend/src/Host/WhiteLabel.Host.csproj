@@ -20,6 +20,7 @@
     <ProjectReference Include="..\SharedKernel\WhiteLabel.SharedKernel.csproj" />
     <ProjectReference Include="..\Modules\Identity\WhiteLabel.Modules.Identity.csproj" />
     <ProjectReference Include="..\Modules\Menu\WhiteLabel.Modules.Menu.csproj" />
+    <ProjectReference Include="..\Modules\Ordering\WhiteLabel.Modules.Ordering.csproj" />
   </ItemGroup>
 
 </Project>

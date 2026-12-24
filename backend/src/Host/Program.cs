@@ -7,6 +7,7 @@ using WhiteLabel.Host.Persistence;
 using WhiteLabel.Host.Services;
 using WhiteLabel.Modules.Identity;
 using WhiteLabel.Modules.Menu;
+using WhiteLabel.Modules.Ordering;
 using WhiteLabel.SharedKernel.Modules;
 using WhiteLabel.SharedKernel.Multitenancy;
 
@@ -18,11 +19,12 @@ builder.Services.AddMemoryCache();
 builder.Services.AddScoped<TenantSaveChangesInterceptor>();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 {
-    // Role is mapped to a native Postgres enum type, so Npgsql needs to know about it — must
-    // agree with modelBuilder.HasPostgresEnum<Role>() in AppDbContext.OnModelCreating.
+    // Role and OrderStatus are mapped to native Postgres enum types, so Npgsql needs to know
+    // about them — must agree with modelBuilder.HasPostgresEnum<Role>()/HasPostgresEnum<OrderStatus>()
+    // in AppDbContext.OnModelCreating.
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("Default"),
-        npgsqlOptions => npgsqlOptions.MapEnum<Role>());
+        npgsqlOptions => npgsqlOptions.MapEnum<Role>().MapEnum<OrderStatus>());
     options.AddInterceptors(sp.GetRequiredService<TenantSaveChangesInterceptor>());
 });
 
@@ -33,6 +35,8 @@ builder.Services.AddScoped<IRefreshTokenStore, EfRefreshTokenStore>();
 builder.Services.AddScoped<IUserRepository, EfUserRepository>();
 builder.Services.AddScoped<IMenuCategoryRepository, EfMenuCategoryRepository>();
 builder.Services.AddScoped<IMenuDishRepository, EfMenuDishRepository>();
+builder.Services.AddScoped<ICartRepository, EfCartRepository>();
+builder.Services.AddScoped<IOrderRepository, EfOrderRepository>();
 builder.Services.AddScoped<IDevTenantService, DevTenantService>();
 
 var corsAllowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -47,7 +51,7 @@ builder.Services.AddCors(options =>
 
 // The single explicit list of modules — the only place in the app that enumerates them.
 // Adding a future module = add it here + one ProjectReference on this project.
-IWhiteLabelModule[] modules = [new IdentityModule(), new MenuModule()];
+IWhiteLabelModule[] modules = [new IdentityModule(), new MenuModule(), new OrderingModule()];
 
 var mvcBuilder = builder.Services.AddControllers(options =>
 {

@@ -27,4 +27,15 @@ public sealed class ApplicationUser : ITenantScoped
 
     /// <summary>Set when locked out; login is rejected while this is in the future.</summary>
     public DateTimeOffset? LockoutEnd { get; set; }
+
+    /// <summary>
+    /// Optional personal details, editable only through the profile endpoints — never set by
+    /// registration (which asks only for email and password) and absent from every user created
+    /// so far. See openspec/changes/add-user-profile/design.md Decision 4.
+    /// </summary>
+    public string? FirstName { get; set; }
+
+    public string? LastName { get; set; }
+
+    public string? PhoneNumber { get; set; }
 }

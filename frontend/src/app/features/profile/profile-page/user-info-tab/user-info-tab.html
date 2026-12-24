@@ -1,0 +1,53 @@
+@if (profileResource.status() === 'error') {
+  <app-error-message
+    message="Unable to load your profile. Please try again."
+    testId="user-info-load-error"
+  />
+} @else if (profileResource.hasValue()) {
+  <div class="read-only-fields">
+    <mat-form-field>
+      <mat-label>Email</mat-label>
+      <input matInput [value]="profileResource.value().email" disabled data-testid="user-info-email" />
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Role</mat-label>
+      <input matInput [value]="profileResource.value().role" disabled data-testid="user-info-role" />
+    </mat-form-field>
+  </div>
+
+  <form (submit)="onSubmit(); $event.preventDefault()">
+    <mat-form-field>
+      <mat-label>First name</mat-label>
+      <input matInput data-testid="user-info-first-name" [formField]="userInfoForm.firstName" />
+      @if (userInfoForm.firstName().touched() && userInfoForm.firstName().errors().length) {
+        <mat-error>{{ userInfoForm.firstName().errors()[0].message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Last name</mat-label>
+      <input matInput data-testid="user-info-last-name" [formField]="userInfoForm.lastName" />
+      @if (userInfoForm.lastName().touched() && userInfoForm.lastName().errors().length) {
+        <mat-error>{{ userInfoForm.lastName().errors()[0].message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Phone number</mat-label>
+      <input matInput data-testid="user-info-phone-number" [formField]="userInfoForm.phoneNumber" />
+      @if (userInfoForm.phoneNumber().touched() && userInfoForm.phoneNumber().errors().length) {
+        <mat-error>{{ userInfoForm.phoneNumber().errors()[0].message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <button
+      mat-flat-button
+      type="submit"
+      data-testid="user-info-save"
+      [disabled]="userInfoForm().invalid() || saving()"
+    >
+      {{ saving() ? 'Saving…' : 'Save' }}
+    </button>
+  </form>
+}

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WhiteLabel.Modules.Identity;
 using WhiteLabel.Modules.Menu;
+using WhiteLabel.Modules.Ordering;
 using WhiteLabel.SharedKernel.Entities;
 using WhiteLabel.SharedKernel.Multitenancy;
 
@@ -23,14 +24,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     {
         base.OnModelCreating(modelBuilder);
 
-        // Maps WhiteLabel.Modules.Identity.Role to a native Postgres enum type — must agree with
-        // NpgsqlDataSourceBuilder.MapEnum<Role>() in Program.cs.
+        // Maps WhiteLabel.Modules.Identity.Role and WhiteLabel.Modules.Ordering.OrderStatus to
+        // native Postgres enum types — must agree with the MapEnum<Role>()/MapEnum<OrderStatus>()
+        // calls in Program.cs.
         modelBuilder.HasPostgresEnum<Role>();
+        modelBuilder.HasPostgresEnum<OrderStatus>();
 
         // Same explicit module-assembly list as Program.cs's module array — intentional symmetry.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(Tenant).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdentityModule).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(MenuModule).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(OrderingModule).Assembly);
 
         // Gives every ITenantScoped entity (ApplicationUser, RefreshToken, and any future
         // module's entities that inherit TenantEntity) a global query filter for free.

@@ -13,4 +13,14 @@ public static class TenantClaimTypes
     /// resolving against it server-side.
     /// </summary>
     public const string Role = "role";
+
+    /// <summary>
+    /// The standard JWT "sub" claim, naming the token's own user id. Kept here as a named
+    /// constant — rather than the string "sub" inlined wherever it's read — only because
+    /// IdentityModule sets <c>JwtBearerOptions.MapInboundClaims = false</c>; without that, the
+    /// handler's default inbound claim map would rewrite "sub" to the long
+    /// ClaimTypes.NameIdentifier URI before building the request's ClaimsPrincipal, the same
+    /// rewrite <see cref="Role"/> is defined here to avoid.
+    /// </summary>
+    public const string Sub = "sub";
 }

@@ -1,0 +1,74 @@
+.order-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit, 8px) * 2);
+}
+
+mat-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-unit, 8px);
+}
+
+.order-placed-at {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.order-status {
+  padding: calc(var(--space-unit, 8px) / 2) var(--space-unit, 8px);
+  border-radius: 999px;
+  font: var(--mat-sys-label-medium);
+  white-space: nowrap;
+}
+
+// Every status falls back to a neutral surface tone if a future status value isn't one of
+// these four — never an unstyled or transparent badge.
+.order-status {
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+}
+
+.status-submitted {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.status-in-progress {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.status-cancelled {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.order-items {
+  list-style: none;
+  margin: calc(var(--space-unit, 8px) * 1.5) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit, 8px) / 2);
+}
+
+.order-item {
+  display: flex;
+  gap: var(--space-unit, 8px);
+}
+
+.order-item-name {
+  flex: 1 1 auto;
+}
+
+.order-item-qty {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.order-total {
+  margin: calc(var(--space-unit, 8px) * 1.5) 0 0;
+  padding-top: var(--space-unit, 8px);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  font: var(--mat-sys-title-medium);
+}

@@ -14,7 +14,29 @@
 .drawer-auth {
   display: flex;
   flex-direction: column;
+  gap: calc(var(--space-unit, 8px) / 2);
+}
+
+// Every row in the mobile drawer — nav links, Configuration, the Account branch, and its tree
+// leaves — gets the same left-aligned, full-width, icon+label treatment. A plain `mat-button`
+// centers its label by default (fine for a toolbar's auto-width buttons), which reads as a
+// centered menu once stretched to the drawer's full width; overriding `justify-content` here
+// turns it into an ordinary left-aligned nav list instead, and gives every row the same color,
+// height, and hover/ripple feedback.
+.drawer-nav a,
+.drawer-auth a,
+.drawer-auth button {
+  width: 100%;
+  justify-content: flex-start;
   gap: var(--space-unit, 8px);
+  padding: 0 var(--space-unit, 8px);
+}
+
+.drawer-divider {
+  width: 100%;
+  margin: calc(var(--space-unit, 8px) / 2) 0;
+  border: none;
+  border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .app-bar {
@@ -59,4 +81,21 @@
 
 .page-content {
   padding: 8px;
+}
+
+.account-tree {
+  background: transparent;
+  width: 100%;
+}
+
+.tree-branch-chevron {
+  // Pushes the expand/collapse indicator to the row's trailing edge, after the icon + label
+  // (which stay left-aligned like every other row) — a common "expandable list item" layout.
+  margin-left: auto;
+}
+
+// mat-tree-node's children render inside matTreeNodeOutlet regardless of expanded state —
+// this is the toggle: collapsed hides them without tearing them out of the DOM.
+.tree-children-hidden {
+  display: none;
 }

@@ -10,6 +10,7 @@ test.describe('configuration page access', () => {
     authenticatedPage,
   }) => {
     const toolbar = new Toolbar(authenticatedPage);
+    await toolbar.openAccountMenu();
     await expect(toolbar.logoutButton).toBeVisible();
 
     await expect(toolbar.configurationLink).toHaveCount(0);
@@ -23,7 +24,9 @@ test.describe('configuration page access', () => {
     // the first page's in-flight refresh request, leaving a stale refresh-token cookie that then
     // trips the backend's reuse-detection and logs the session out instead of exercising the
     // guard this test is actually about.
-    await expect(new Toolbar(authenticatedPage).logoutButton).toBeVisible();
+    const toolbar = new Toolbar(authenticatedPage);
+    await toolbar.openAccountMenu();
+    await expect(toolbar.logoutButton).toBeVisible();
 
     await authenticatedPage.goto('/configuration');
 

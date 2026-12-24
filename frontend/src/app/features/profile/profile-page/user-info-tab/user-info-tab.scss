@@ -1,0 +1,10 @@
+.read-only-fields,
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-unit, 8px);
+}
+
+.read-only-fields {
+  margin-bottom: calc(var(--space-unit, 8px) * 2);
+}

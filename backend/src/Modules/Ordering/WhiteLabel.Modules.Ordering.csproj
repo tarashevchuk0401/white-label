@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\SharedKernel\WhiteLabel.SharedKernel.csproj" />
+    <!-- Only for IMenuDishService, to validate a dish and read its current name/price when
+         adding to cart or checking out (see design.md Decision 1). Does not create a cycle:
+         Menu never references Ordering — the same one-directional shape Menu already uses
+         toward Identity. -->
+    <ProjectReference Include="..\Menu\WhiteLabel.Modules.Menu.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

@@ -19,6 +19,21 @@ export const routes: Routes = [
       import('./shell/admin-config-page/admin-config-page').then((m) => m.AdminConfigPage),
     canActivate: [authGuard, adminGuard],
   },
+  // Profile and Cart are account surfaces, not tenant modules — no tenant's enabledModules list
+  // has a "Profile" or "Cart" entry, so these are deliberately canActivate (authGuard) rather than
+  // the canMatch(featureEnabledGuard(...)) every module route below uses; gating them on a
+  // nonexistent module would make them unreachable for every tenant. See design.md Decision 10.
+  {
+    path: 'profile',
+    loadComponent: () =>
+      import('./features/profile/profile-page/profile-page').then((m) => m.ProfilePage),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'cart',
+    loadComponent: () => import('./shell/cart-page/cart-page').then((m) => m.CartPage),
+    canActivate: [authGuard],
+  },
   {
     path: 'menu',
     loadComponent: () => import('./features/menu/menu-page/menu-page').then((m) => m.MenuPage),

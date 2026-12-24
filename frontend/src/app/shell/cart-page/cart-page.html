@@ -1,0 +1,68 @@
+<app-page-shell>
+  <h1>Cart</h1>
+
+  @if (cartService.items.value().length === 0) {
+    <p data-testid="cart-empty-message">Your cart is empty.</p>
+  } @else {
+    <div class="cart-items">
+      @for (item of cartService.items.value(); track item.id) {
+        <div class="cart-item" [attr.data-testid]="'cart-item-' + item.id">
+          <span class="item-name">{{ item.menuDishName }}</span>
+
+          <div class="item-controls">
+            <span class="item-price">{{ item.unitPrice | currency }}</span>
+
+            <div class="item-quantity">
+              <button
+                mat-icon-button
+                [attr.aria-label]="'Decrease quantity of ' + item.menuDishName"
+                [attr.data-testid]="'cart-item-decrease-' + item.id"
+                [disabled]="item.quantity <= 1"
+                (click)="changeQuantity(item.id, item.quantity - 1)"
+              >
+                <mat-icon>remove</mat-icon>
+              </button>
+
+              <span class="item-quantity-value" [attr.data-testid]="'cart-item-quantity-' + item.id">{{
+                item.quantity
+              }}</span>
+
+              <button
+                mat-icon-button
+                [attr.aria-label]="'Increase quantity of ' + item.menuDishName"
+                [attr.data-testid]="'cart-item-increase-' + item.id"
+                (click)="changeQuantity(item.id, item.quantity + 1)"
+              >
+                <mat-icon>add</mat-icon>
+              </button>
+            </div>
+
+            <span class="item-subtotal" [attr.data-testid]="'cart-item-subtotal-' + item.id">
+              {{ item.unitPrice * item.quantity | currency }}
+            </span>
+
+            <button
+              mat-button
+              class="item-remove"
+              [attr.data-testid]="'cart-item-remove-' + item.id"
+              (click)="onRemove(item.id)"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+
+    <p class="cart-total" data-testid="cart-total">Total: {{ total() | currency }}</p>
+
+    <button
+      mat-flat-button
+      data-testid="cart-order-button"
+      [disabled]="placingOrder()"
+      (click)="placeOrder()"
+    >
+      {{ placingOrder() ? 'Placing order…' : 'Order' }}
+    </button>
+  }
+</app-page-shell>
