@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -64,7 +64,7 @@ jobs:
       # immediately — "Deploy infrastructure" above can easily run long enough (Postgres Flexible
       # Server alone commonly takes 10-15 min to provision) that the cached session goes stale.
       # Re-login before each subsequent az-CLI step that follows a potentially slow prior step.
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -88,7 +88,7 @@ jobs:
         with:
           global-json-file: backend/global.json
 
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -140,7 +140,7 @@ jobs:
         run: npm ci && npm run build -- --configuration production
         working-directory: frontend
 
-      - uses: azure/login@v2
+      - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
