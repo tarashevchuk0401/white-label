@@ -6,6 +6,7 @@ COPY src/Host/WhiteLabel.Host.csproj src/Host/
 COPY src/SharedKernel/WhiteLabel.SharedKernel.csproj src/SharedKernel/
 COPY src/Modules/Identity/WhiteLabel.Modules.Identity.csproj src/Modules/Identity/
 COPY src/Modules/Menu/WhiteLabel.Modules.Menu.csproj src/Modules/Menu/
+COPY src/Modules/Ordering/WhiteLabel.Modules.Ordering.csproj src/Modules/Ordering/
 RUN dotnet restore src/Host/WhiteLabel.Host.csproj
 
 COPY src/ src/
