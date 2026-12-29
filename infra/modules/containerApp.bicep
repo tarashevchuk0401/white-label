@@ -21,10 +21,48 @@ resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
   name: keyVaultName
 }
 
+// A user-assigned identity, not system-assigned: its principalId exists the moment this resource
+// is created, before the container app does. That lets the role assignments below be granted
+// BEFORE the container app's first revision tries to use them. A system-assigned identity's
+// principalId only exists once the container app itself is created, which would make the role
+// assignments depend on the container app — and the container app's first revision needs to
+// resolve the Key-Vault-backed secrets and authenticate to the registry during that very creation,
+// before a same-deployment, dependent role assignment could possibly have been granted yet. That
+// ordering problem is what "Operation expired" on the first deploy actually was.
+resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: '${namePrefix}-api-identity'
+  location: location
+}
+
+resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(registry.id, identity.id, 'AcrPull')
+  scope: registry
+  properties: {
+    principalId: identity.properties.principalId
+    roleDefinitionId: acrPullRoleId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource keyVaultAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(keyVault.id, identity.id, 'KeyVaultSecretsUser')
+  scope: keyVault
+  properties: {
+    principalId: identity.properties.principalId
+    roleDefinitionId: keyVaultSecretsUserRoleId
+    principalType: 'ServicePrincipal'
+  }
+}
+
 resource api 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${namePrefix}-api'
   location: location
-  identity: { type: 'SystemAssigned' }
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${identity.id}': {}
+    }
+  }
   properties: {
     managedEnvironmentId: containerAppsEnvironmentId
     configuration: {
@@ -35,11 +73,11 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
       }
       registries: [
-        { server: containerRegistryLoginServer, identity: 'system' }
+        { server: containerRegistryLoginServer, identity: identity.id }
       ]
       secrets: [
-        { name: 'db-connection', keyVaultUrl: dbConnectionSecretUri, identity: 'system' }
-        { name: 'jwt-secret', keyVaultUrl: jwtSecretUri, identity: 'system' }
+        { name: 'db-connection', keyVaultUrl: dbConnectionSecretUri, identity: identity.id }
+        { name: 'jwt-secret', keyVaultUrl: jwtSecretUri, identity: identity.id }
       ]
     }
     template: {
@@ -62,26 +100,10 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       }
     }
   }
-}
-
-resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(registry.id, api.id, 'AcrPull')
-  scope: registry
-  properties: {
-    principalId: api.identity.principalId
-    roleDefinitionId: acrPullRoleId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-resource keyVaultAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(keyVault.id, api.id, 'KeyVaultSecretsUser')
-  scope: keyVault
-  properties: {
-    principalId: api.identity.principalId
-    roleDefinitionId: keyVaultSecretsUserRoleId
-    principalType: 'ServicePrincipal'
-  }
+  dependsOn: [
+    acrPull
+    keyVaultAccess
+  ]
 }
 
 output defaultHostName string = api.properties.configuration.ingress.fqdn

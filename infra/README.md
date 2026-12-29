@@ -37,7 +37,25 @@ deploy.
    ```bash
    az role assignment create --assignee <appId> --role "Key Vault Secrets User" \
      --scope /subscriptions/<subscriptionId>/resourceGroups/rg-whitelabel-dev
+   ```
 
+   `containerApp.bicep` also creates role assignments of its own (granting the Container App's
+   *own* managed identity `AcrPull` and `Key Vault Secrets User`) — and creating a role assignment
+   is itself a privileged action that `Contributor` deliberately excludes
+   (`Microsoft.Authorization/*/Write` is explicitly in `Contributor`'s `notActions`, by design, so
+   a Contributor-only identity can't escalate its own access). Without this, the deploy fails with
+   `Authorization failed ... does not have permission to perform action
+   'Microsoft.Authorization/roleAssignments/write'`. Grant **`User Access Administrator`** at the
+   same resource-group scope — meaningfully more powerful than the roles above (it lets the holder
+   manage IAM role assignments within that scope), so treat it as a deliberate choice, not a
+   reflexive one:
+
+   ```bash
+   az role assignment create --assignee <appId> --role "User Access Administrator" \
+     --scope /subscriptions/<subscriptionId>/resourceGroups/rg-whitelabel-dev
+   ```
+
+   ```bash
    az ad app federated-credential create --id <appId> --parameters '{
      "name": "github-dev-environment",
      "issuer": "https://token.actions.githubusercontent.com",
