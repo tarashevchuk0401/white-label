@@ -60,6 +60,16 @@ jobs:
             --resource-group "$RESOURCE_GROUP" \
             --set-env-vars Cors__AllowedOrigins__0="https://${{ steps.infra.outputs.static_web_app_hostname }}"
 
+      # azure/login's GitHub OIDC assertion is only valid for a few minutes, meant to be used
+      # immediately — "Deploy infrastructure" above can easily run long enough (Postgres Flexible
+      # Server alone commonly takes 10-15 min to provision) that the cached session goes stale.
+      # Re-login before each subsequent az-CLI step that follows a potentially slow prior step.
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
       - name: Build and push API image
         run: |
           az acr login --name "${{ steps.infra.outputs.acr_login_server }}"
@@ -77,6 +87,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: backend/global.json
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Allow this runner through the Postgres firewall
         id: runner-ip
@@ -123,6 +139,12 @@ jobs:
       - name: Build frontend
         run: npm ci && npm run build -- --configuration production
         working-directory: frontend
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Deploy frontend to Static Web Apps
         run: |
