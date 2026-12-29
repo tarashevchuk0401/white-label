@@ -3,11 +3,8 @@ targetScope = 'resourceGroup'
 @description('Short environment name, e.g. dev, staging, prod. Used to namespace every resource.')
 param environmentName string
 
-@description('Azure region for all resources except the Static Web App, which has a much smaller supported-region list.')
-param location string = resourceGroup().location
-
-@description('Azure region for the Static Web App. Must be one of: centralus, eastus2, westus2, westeurope, eastasia — Static Web Apps is not available in every region other resource types support (e.g. not eastus).')
-param staticWebAppLocation string = 'eastus2'
+@description('Azure region for all resources. Defaults to centralus rather than the resource group location, since a resource region is independent of which resource group it lives in, and not every region supports every resource type this template uses (e.g. Static Web Apps has a short supported-region list), or is unrestricted for every subscription (new/free subscriptions commonly have Postgres Flexible Server provisioning restricted in popular regions like eastus). Verify with az postgres flexible-server list-skus --location <region> before changing this.')
+param location string = 'centralus'
 
 @description('Postgres administrator login.')
 param postgresAdminLogin string = 'whitelabel'
@@ -102,7 +99,7 @@ module containerApp 'modules/containerApp.bicep' = {
 module staticWebApp 'modules/staticWebApp.bicep' = {
   name: 'staticWebApp'
   params: {
-    location: staticWebAppLocation
+    location: location
     namePrefix: namePrefix
     skuName: staticWebAppSku
   }
