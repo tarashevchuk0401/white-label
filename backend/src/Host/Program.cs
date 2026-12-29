@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using WhiteLabel.Host;
 using WhiteLabel.Host.Controllers;
@@ -77,6 +78,26 @@ builder.Services.AddOpenApi(options =>
 });
 
 var app = builder.Build();
+
+// Azure Container Apps (and App Service) terminate HTTPS at their own edge and forward plain HTTP
+// internally, setting X-Forwarded-Proto so the origin app can know the original scheme was https.
+// Without trusting that header, every request looks like http to ASP.NET Core — UseHttpsRedirection
+// below would then redirect every already-https request right back to https (breaking CORS
+// preflight, since a redirect response can't carry preflight's required headers), and anything
+// that derives absolute URLs from the current request's scheme (including the OpenAPI document's
+// generated server list) would wrongly say http. KnownIPNetworks/KnownProxies are cleared because
+// the container is only ever reachable through that edge anyway — there's no untrusted network hop
+// to restrict this to.
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+};
+// Defaults only trust loopback, which doesn't include the Container Apps edge. Clearing (rather
+// than enumerating specific ranges) is safe here because the container is only ever reachable
+// through that edge in the first place.
+forwardedHeadersOptions.KnownIPNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
 
 if (app.Environment.IsDevelopment())
 {

@@ -15,8 +15,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     });
   }
 
-  // Matches the backend's local-dev tenant-resolution fallback (see TenantResolutionMiddleware);
-  // only ever set in environment.development.ts, never in the production environment file.
+  // Matches the backend's Development-only tenant-resolution fallback (see
+  // TenantResolutionMiddleware) — set in environment.development.ts for local dev, and also in the
+  // deployed dev environment's environment.ts until a custom domain makes subdomain-based
+  // resolution possible there (see that file's comment).
   if (environment.devTenantHeader) {
     authedReq = authedReq.clone({
       setHeaders: { 'X-Tenant-Id': environment.devTenantHeader },

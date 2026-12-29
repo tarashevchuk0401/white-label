@@ -6,5 +6,10 @@ export const environment = {
   // this placeholder with the real hostname right before the production build runs. See
   // openspec/changes/azure-poc-deployment.
   apiBaseUrl: '__API_BASE_URL__',
-  devTenantHeader: null as string | null,
+  // Normally null in production — there's no custom domain here, so subdomain-based tenant
+  // resolution can't work, and the dev environment's API runs ASPNETCORE_ENVIRONMENT=Development
+  // specifically to accept this header as a fallback (see infra/main.bicep's aspNetCoreEnvironment
+  // param). Must match a real tenant's slug. Revert to null once a custom domain makes subdomain
+  // resolution possible.
+  devTenantHeader: 'swagger-check' as string | null,
 };
