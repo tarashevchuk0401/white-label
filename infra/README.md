@@ -39,15 +39,20 @@ deploy.
      --scope /subscriptions/<subscriptionId>/resourceGroups/rg-whitelabel-dev
 
    az ad app federated-credential create --id <appId> --parameters '{
-     "name": "github-main-branch",
+     "name": "github-dev-environment",
      "issuer": "https://token.actions.githubusercontent.com",
-     "subject": "repo:<org>/white-label:ref:refs/heads/main",
+     "subject": "repo:<org>/white-label:environment:dev",
      "audiences": ["api://AzureADTokenExchange"]
    }'
    ```
 
-   Repeat the federated-credential step with `subject: "repo:<org>/white-label:environment:staging"`
-   (and `:prod`) if you gate promotion via GitHub Environments.
+   The subject must be `environment:<name>`, not `ref:refs/heads/<branch>` — `deploy.yml`'s
+   `deploy` job declares `environment:` unconditionally (even for a plain push to `main`, where it
+   resolves to `dev`), and GitHub mints the OIDC token's subject as `repo:<org>/<repo>:environment:
+   <name>` whenever a job declares `environment:`, regardless of what triggered the run. A
+   federated credential registered for `ref:refs/heads/main` will never match a token from this
+   workflow. Repeat this step with `subject: "repo:<org>/white-label:environment:staging"` (and
+   `:prod`) before deploying those environments.
 
 3. **Add repo variables** (Settings → Secrets and variables → Actions → Variables) — these are not
    secret once OIDC is set up: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
