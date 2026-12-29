@@ -20,9 +20,6 @@ param jwtSecret string
 @description('Allowed CORS origin for the API: the Static Web App hostname.')
 param corsAllowedOrigin string = ''
 
-@description('App Service Plan SKU. Bump for staging/prod via the matching parameters file.')
-param appServicePlanSku string = 'B1'
-
 @description('Postgres SKU name. Bump for staging/prod via the matching parameters file.')
 param postgresSkuName string = 'Standard_B1ms'
 
@@ -73,21 +70,22 @@ module keyVault 'modules/keyVault.bicep' = {
   }
 }
 
-module appServicePlan 'modules/appServicePlan.bicep' = {
-  name: 'appServicePlan'
+module containerAppsEnvironment 'modules/containerAppsEnvironment.bicep' = {
+  name: 'containerAppsEnvironment'
   params: {
     location: location
     namePrefix: namePrefix
-    skuName: appServicePlanSku
+    logAnalyticsCustomerId: observability.outputs.logAnalyticsCustomerId
+    logAnalyticsSharedKey: observability.outputs.logAnalyticsSharedKey
   }
 }
 
-module appService 'modules/appService.bicep' = {
-  name: 'appService'
+module containerApp 'modules/containerApp.bicep' = {
+  name: 'containerApp'
   params: {
     location: location
     namePrefix: namePrefix
-    appServicePlanId: appServicePlan.outputs.planId
+    containerAppsEnvironmentId: containerAppsEnvironment.outputs.environmentId
     containerRegistryLoginServer: containerRegistry.outputs.loginServer
     containerRegistryName: split(containerRegistry.outputs.loginServer, '.')[0]
     keyVaultName: keyVault.outputs.keyVaultName
@@ -107,8 +105,8 @@ module staticWebApp 'modules/staticWebApp.bicep' = {
   }
 }
 
-output apiHostname string = appService.outputs.defaultHostName
-output apiAppName string = appService.outputs.appName
+output apiHostname string = containerApp.outputs.defaultHostName
+output apiAppName string = containerApp.outputs.appName
 output staticWebAppHostname string = staticWebApp.outputs.defaultHostname
 output staticWebAppName string = staticWebApp.outputs.staticSiteName
 output containerRegistryLoginServer string = containerRegistry.outputs.loginServer

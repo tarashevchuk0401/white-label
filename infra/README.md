@@ -1,8 +1,9 @@
 # Infrastructure
 
-Bicep templates for the Azure resources this app needs: an App Service (Linux, container-based)
-for the API, Azure Static Web Apps for the Angular build, Azure Database for PostgreSQL Flexible
-Server, an Azure Container Registry, Key Vault, and Log Analytics + Application Insights.
+Bicep templates for the Azure resources this app needs: an Azure Container App (Consumption plan,
+scale-to-zero) for the API, Azure Static Web Apps for the Angular build, Azure Database for
+PostgreSQL Flexible Server, an Azure Container Registry, Key Vault, and Log Analytics +
+Application Insights.
 
 ## One-time setup (per environment: dev, staging, prod)
 
@@ -23,6 +24,18 @@ deploy.
    # note the appId (client ID) from the output, then:
    az ad sp create --id <appId>
    az role assignment create --assignee <appId> --role Contributor \
+     --scope /subscriptions/<subscriptionId>/resourceGroups/rg-whitelabel-dev
+   ```
+
+   `Contributor` is a management-plane role — it lets the pipeline create/update resources, but
+   the Key Vault in this template has `enableRbacAuthorization: true`, so *reading a secret's
+   value* (what `deploy.yml`'s migrations step does) is a separate data-plane action that
+   `Contributor` does not grant. Also assign `Key Vault Secrets User` at the same resource-group
+   scope — it applies once the vault is created by the first deploy, so it doesn't need to wait
+   for the vault to exist:
+
+   ```bash
+   az role assignment create --assignee <appId> --role "Key Vault Secrets User" \
      --scope /subscriptions/<subscriptionId>/resourceGroups/rg-whitelabel-dev
 
    az ad app federated-credential create --id <appId> --parameters '{
@@ -60,14 +73,14 @@ Drop `what-if` for a real deployment.
 ## Known production hardening gaps (deliberately out of scope for this starter)
 
 - **Postgres firewall**: defaults to allowing all Azure service IPs (`0.0.0.0`–`0.0.0.0`, Azure's
-  shorthand for "any Azure-hosted IP"), since App Service's outbound IPs aren't static on the
-  Basic/Standard tiers used here. Move to VNet integration + a private endpoint before handling
-  real tenant data.
+  shorthand for "any Azure-hosted IP"), since a Consumption-plan Container App doesn't get a
+  static outbound IP without VNet integration. Move to VNet integration + a private endpoint
+  before handling real tenant data.
 - **Refresh-token cookie `SameSite=Strict`**: this only survives being sent between the API and
   the Static Web App if both end up under the **same parent domain** via custom domains (e.g.
   `api.yourapp.com` and `app.yourapp.com` — cookie "site" scoping is based on the registrable
   domain, not the full origin, so subdomains of one domain count as the same site). Without custom
-  domains, the API's `*.azurewebsites.net` and the SWA's `*.azurestaticapps.net` are different
+  domains, the API's `*.azurecontainerapps.io` and the SWA's `*.azurestaticapps.net` are different
   sites, and the cookie will not be sent between them — refresh will silently fail. Either
   configure custom domains sharing a parent domain, or relax the cookie to `SameSite=None` (still
   `Secure`) and rely on other CSRF defenses if that's not possible for your deployment.

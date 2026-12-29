@@ -48,8 +48,17 @@ jobs:
             --query properties.outputs -o json > infra-outputs.json
           echo "acr_login_server=$(jq -r .containerRegistryLoginServer.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
           echo "api_app_name=$(jq -r .apiAppName.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
+          echo "api_hostname=$(jq -r .apiHostname.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
           echo "static_web_app_name=$(jq -r .staticWebAppName.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
+          echo "static_web_app_hostname=$(jq -r .staticWebAppHostname.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
           echo "key_vault_name=$(jq -r .keyVaultName.value infra-outputs.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Configure API CORS for the Static Web App
+        run: |
+          az containerapp update \
+            --name "${{ steps.infra.outputs.api_app_name }}" \
+            --resource-group "$RESOURCE_GROUP" \
+            --set-env-vars Cors__AllowedOrigins__0="https://${{ steps.infra.outputs.static_web_app_hostname }}"
 
       - name: Build and push API image
         run: |
@@ -58,12 +67,12 @@ jobs:
             -f backend/src/Host/Dockerfile backend
           docker push "${{ steps.infra.outputs.acr_login_server }}/whitelabel-api:${{ github.sha }}"
 
-      - name: Update App Service container tag
+      - name: Update Container App image
         run: |
-          az webapp config container set \
+          az containerapp update \
             --name "${{ steps.infra.outputs.api_app_name }}" \
             --resource-group "$RESOURCE_GROUP" \
-            --container-image-name "${{ steps.infra.outputs.acr_login_server }}/whitelabel-api:${{ github.sha }}"
+            --image "${{ steps.infra.outputs.acr_login_server }}/whitelabel-api:${{ github.sha }}"
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -105,6 +114,11 @@ jobs:
           node-version-file: frontend/.node-version
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
+      - name: Inject the live API hostname into the frontend build
+        run: |
+          sed -i "s|__API_BASE_URL__|https://${{ steps.infra.outputs.api_hostname }}|" \
+            frontend/src/environments/environment.ts
 
       - name: Build frontend
         run: npm ci && npm run build -- --configuration production

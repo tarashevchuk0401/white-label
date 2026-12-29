@@ -1,6 +1,6 @@
 param location string
 param namePrefix string
-param appServicePlanId string
+param containerAppsEnvironmentId string
 param containerRegistryLoginServer string
 param containerRegistryName string
 param keyVaultName string
@@ -21,24 +21,45 @@ resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
   name: keyVaultName
 }
 
-resource api 'Microsoft.Web/sites@2023-12-01' = {
+resource api 'Microsoft.App/containerApps@2024-03-01' = {
   name: '${namePrefix}-api'
   location: location
   identity: { type: 'SystemAssigned' }
   properties: {
-    serverFarmId: appServicePlanId
-    httpsOnly: true
-    siteConfig: {
-      linuxFxVersion: 'DOCKER|${containerRegistryLoginServer}/${last(split(containerImage, '/'))}'
-      acrUseManagedIdentityCreds: true
-      appSettings: [
-        { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
-        { name: 'ConnectionStrings__Default', value: '@Microsoft.KeyVault(SecretUri=${dbConnectionSecretUri})' }
-        { name: 'Jwt__Secret', value: '@Microsoft.KeyVault(SecretUri=${jwtSecretUri})' }
-        { name: 'Cors__AllowedOrigins__0', value: corsAllowedOrigins }
-        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
-        { name: 'WEBSITES_PORT', value: '8080' }
+    managedEnvironmentId: containerAppsEnvironmentId
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: true
+        targetPort: 8080
+        transport: 'auto'
+      }
+      registries: [
+        { server: containerRegistryLoginServer, identity: 'system' }
       ]
+      secrets: [
+        { name: 'db-connection', keyVaultUrl: dbConnectionSecretUri, identity: 'system' }
+        { name: 'jwt-secret', keyVaultUrl: jwtSecretUri, identity: 'system' }
+      ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'api'
+          image: containerImage
+          env: [
+            { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+            { name: 'ConnectionStrings__Default', secretRef: 'db-connection' }
+            { name: 'Jwt__Secret', secretRef: 'jwt-secret' }
+            { name: 'Cors__AllowedOrigins__0', value: corsAllowedOrigins }
+            { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
+          ]
+        }
+      ]
+      scale: {
+        minReplicas: 0
+        maxReplicas: 1
+      }
     }
   }
 }
@@ -63,5 +84,5 @@ resource keyVaultAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-output defaultHostName string = api.properties.defaultHostName
+output defaultHostName string = api.properties.configuration.ingress.fqdn
 output appName string = api.name
