@@ -46,13 +46,24 @@ deploy.
    }'
    ```
 
-   The subject must be `environment:<name>`, not `ref:refs/heads/<branch>` — `deploy.yml`'s
-   `deploy` job declares `environment:` unconditionally (even for a plain push to `main`, where it
-   resolves to `dev`), and GitHub mints the OIDC token's subject as `repo:<org>/<repo>:environment:
-   <name>` whenever a job declares `environment:`, regardless of what triggered the run. A
-   federated credential registered for `ref:refs/heads/main` will never match a token from this
-   workflow. Repeat this step with `subject: "repo:<org>/white-label:environment:staging"` (and
-   `:prod`) before deploying those environments.
+   Two things make the subject easy to get wrong, and a failed run is the fastest way to get it
+   right:
+   - It must be `environment:<name>`, not `ref:refs/heads/<branch>` — `deploy.yml`'s `deploy` job
+     declares `environment:` unconditionally (even for a plain push to `main`, where it resolves to
+     `dev`), and GitHub mints the OIDC token's subject as `repo:<org>/<repo>:environment:<name>`
+     whenever a job declares `environment:`, regardless of what triggered the run.
+   - Depending on your GitHub org/repo settings, the subject may also embed **immutable owner/repo
+     IDs**: `repo:<org>@<ownerId>/white-label@<repoId>:environment:<name>` instead of the plain
+     `repo:<org>/white-label:environment:<name>` form above. There's no reliable way to predict
+     which form your repo uses in advance.
+
+   The robust way to get this exactly right: deploy once, expect the first run to fail at
+   `azure/login@v2` with `AADSTS700213: No matching federated identity record found for presented
+   assertion subject '...'`, copy the **exact** subject string from that error, and create (or
+   update) the federated credential with it verbatim. Then re-run the failed job — no new commit
+   needed, since this is purely an Azure AD-side fix. Repeat the whole federated-credential step
+   (including this first-failure-then-fix cycle) with `environment:staging` / `environment:prod`
+   before deploying those environments.
 
 3. **Add repo variables** (Settings → Secrets and variables → Actions → Variables) — these are not
    secret once OIDC is set up: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.

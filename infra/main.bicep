@@ -3,8 +3,11 @@ targetScope = 'resourceGroup'
 @description('Short environment name, e.g. dev, staging, prod. Used to namespace every resource.')
 param environmentName string
 
-@description('Azure region for all resources.')
+@description('Azure region for all resources except the Static Web App, which has a much smaller supported-region list.')
 param location string = resourceGroup().location
+
+@description('Azure region for the Static Web App. Must be one of: centralus, eastus2, westus2, westeurope, eastasia — Static Web Apps is not available in every region other resource types support (e.g. not eastus).')
+param staticWebAppLocation string = 'eastus2'
 
 @description('Postgres administrator login.')
 param postgresAdminLogin string = 'whitelabel'
@@ -99,7 +102,7 @@ module containerApp 'modules/containerApp.bicep' = {
 module staticWebApp 'modules/staticWebApp.bicep' = {
   name: 'staticWebApp'
   params: {
-    location: location
+    location: staticWebAppLocation
     namePrefix: namePrefix
     skuName: staticWebAppSku
   }
