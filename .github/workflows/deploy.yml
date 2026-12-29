@@ -113,6 +113,7 @@ jobs:
             --query value -o tsv)
           dotnet tool install --global dotnet-ef
           export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet restore backend/src/Host/WhiteLabel.Host.csproj
           ConnectionStrings__Default="$CONNECTION_STRING" dotnet ef database update \
             --project backend/src/Host/WhiteLabel.Host.csproj \
             --startup-project backend/src/Host/WhiteLabel.Host.csproj
