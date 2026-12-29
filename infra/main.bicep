@@ -35,6 +35,9 @@ param postgresSkuTier string = 'Burstable'
 @description('Static Web App SKU. Bump for staging/prod via the matching parameters file.')
 param staticWebAppSku string = 'Free'
 
+@description('ASP.NET Core environment for the API. Production everywhere except dev, where this POC deliberately runs Development to unlock subdomain-free tenant resolution (X-Tenant-Id header) and the dev-tenant-creation endpoint, since there is no custom domain to resolve tenants by subdomain. Never set this to Development for staging/prod — it also disables the DevTenantsController exclusion and enables verbose exception pages.')
+param aspNetCoreEnvironment string = 'Production'
+
 var namePrefix = 'wl-${environmentName}'
 var postgresConnectionString = 'Host=${postgres.outputs.fqdn};Port=5432;Database=${postgres.outputs.databaseName};Username=${postgresAdminLogin};Password=${postgresAdminPassword};Ssl Mode=Require'
 
@@ -99,6 +102,7 @@ module containerApp 'modules/containerApp.bicep' = {
     jwtSecretUri: keyVault.outputs.jwtSecretUri
     appInsightsConnectionString: observability.outputs.connectionString
     corsAllowedOrigins: corsAllowedOrigin
+    aspNetCoreEnvironment: aspNetCoreEnvironment
   }
 }
 

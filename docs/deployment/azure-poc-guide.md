@@ -95,9 +95,12 @@ az containerapp show --name wl-dev-api --resource-group rg-whitelabel-dev \
 (or read it from the GitHub Actions run's "Deploy infrastructure" step output). Call this
 `$API_HOSTNAME` below.
 
-1. **API is up**: `curl -i https://$API_HOSTNAME/swagger/index.html` (or open it in a browser)
-   should return `200 OK` over HTTPS. If it's the very first request in a while, expect a cold
-   start (see limitation above) before it responds.
+1. **API is up**: `curl -i https://$API_HOSTNAME/api/auth/login` (any routed path works — there's
+   no Swagger UI, OpenAPI document, or health-check endpoint reachable outside `IsDevelopment()`,
+   so don't expect one) should return an HTTP response (e.g. 400/401, not a connection
+   timeout/502) over HTTPS — that's enough to confirm the container is actually up and the
+   ASP.NET Core pipeline is routing requests. If it's the very first request in a while, expect a
+   cold start (see limitation above) before it responds.
 2. **Frontend loads and themes correctly**: open
    `https://<static-web-app-hostname>` (find the exact hostname in the GitHub Actions run's
    "Deploy infrastructure" step output, or `az staticwebapp show --name wl-dev-web --resource-group

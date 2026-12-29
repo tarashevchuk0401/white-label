@@ -5,6 +5,7 @@
     "environmentName": { "value": "dev" },
     "postgresSkuName": { "value": "Standard_B1ms" },
     "postgresSkuTier": { "value": "Burstable" },
-    "staticWebAppSku": { "value": "Free" }
+    "staticWebAppSku": { "value": "Free" },
+    "aspNetCoreEnvironment": { "value": "Development" }
   }
 }

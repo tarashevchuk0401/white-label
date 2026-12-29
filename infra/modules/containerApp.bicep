@@ -8,6 +8,7 @@ param dbConnectionSecretUri string
 param jwtSecretUri string
 param appInsightsConnectionString string
 param corsAllowedOrigins string
+param aspNetCoreEnvironment string = 'Production'
 param containerImage string = 'mcr.microsoft.com/dotnet/samples:aspnetapp' // placeholder until the first image push
 
 var acrPullRoleId = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
@@ -86,7 +87,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'api'
           image: containerImage
           env: [
-            { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
+            { name: 'ASPNETCORE_ENVIRONMENT', value: aspNetCoreEnvironment }
             { name: 'ConnectionStrings__Default', secretRef: 'db-connection' }
             { name: 'Jwt__Secret', secretRef: 'jwt-secret' }
             { name: 'Cors__AllowedOrigins__0', value: corsAllowedOrigins }
