@@ -101,8 +101,8 @@ jobs:
           echo "ip=$IP" >> "$GITHUB_OUTPUT"
           az postgres flexible-server firewall-rule create \
             --resource-group "$RESOURCE_GROUP" \
-            --name "wl-$ENVIRONMENT_NAME-pg" \
-            --rule-name "GitHubActionsRunner" \
+            --server-name "wl-$ENVIRONMENT_NAME-pg" \
+            --name "GitHubActionsRunner" \
             --start-ip-address "$IP" --end-ip-address "$IP"
 
       - name: Apply database migrations
@@ -122,8 +122,8 @@ jobs:
         run: |
           az postgres flexible-server firewall-rule delete \
             --resource-group "$RESOURCE_GROUP" \
-            --name "wl-$ENVIRONMENT_NAME-pg" \
-            --rule-name "GitHubActionsRunner" --yes || true
+            --server-name "wl-$ENVIRONMENT_NAME-pg" \
+            --name "GitHubActionsRunner" --yes || true
 
       - uses: actions/setup-node@v4
         with:
